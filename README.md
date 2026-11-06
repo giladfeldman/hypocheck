@@ -330,10 +330,9 @@ npm run verify:citations # every DOI in CITATIONS against Crossref (network)
 The ConfBias golden tests run against the bundled example through an xlsx round trip. To run them against the
 original v0.5 sheet, which is not distributed here, set `HYPOCHECK_CONFBIAS_XLSX` to its path.
 
-## License and credits
+## Credits
 
-MIT © Gilad Feldman. The project model, criteria and generator come from the Hypothesizer web app; the concept and
-the ConfBias example come from the Hypothesizer v0.5 spreadsheet by Bjørn Sætrevik and team.
+The project model, criteria and generator come from the Hypothesizer web app; the concept and the ConfBias example come from the Hypothesizer v0.5 spreadsheet by Bjørn Sætrevik and team.
 
 <!-- license-citation:start -->
 ## License and citation
