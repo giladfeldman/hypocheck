@@ -33,7 +33,27 @@ export const EffectSizeSchema = z.object({
   optimistic: z.string().default(""),
   pessimistic: z.string().default(""),
   justification: z.string().default(""),
+  /**
+   * A fixed value the prediction is compared with: the chance level of an above/below-chance
+   * prediction (e.g. "25%" with four options) or the value of a point prediction.
+   */
+  referenceValue: z.string().default(""),
+  /** For a point prediction: how far the result may lie from the predicted value (measurement precision). */
+  tolerance: z.string().default(""),
 });
+export type EffectSize = z.infer<typeof EffectSizeSchema>;
+
+/** One further qualification of a prediction ("compared to …", "controlling for …"). */
+export const QualifierSchema = z.object({
+  qualification: z.string().default(""),
+  qualifier: RefSchema.default(""),
+});
+export type Qualifier = z.infer<typeof QualifierSchema>;
+
+/** An empty effect-size block (every field blank). */
+export function emptyEffectSize(): EffectSize {
+  return EffectSizeSchema.parse({});
+}
 
 export const InferenceSchema = z.object({
   test: z.string().default(""),
@@ -60,6 +80,8 @@ export const HypothesisSchema = z.object({
   second: RefSchema.default(""),
   qualification: z.string().default(""),
   qualifier: RefSchema.default(""),
+  /** Qualifications beyond the first (e.g. "compared to" a control AND "controlling for" age). */
+  extraQualifiers: z.array(QualifierSchema).default([]),
   kind: z.string().default(""),
   // ── fields beyond the v0.5 sheet ──
   derivation: z.string().default(""),
@@ -68,13 +90,37 @@ export const HypothesisSchema = z.object({
   /** PCI-RR "Sampling plan": power analysis / Bayes factor design analysis / sample-size justification. */
   samplingPlan: z.string().default(""),
   functionalForm: z.string().default(""),
-  effectSize: EffectSizeSchema.default({ metric: "", sesoi: "", optimistic: "", pessimistic: "", justification: "" }),
+  effectSize: EffectSizeSchema.default({
+    metric: "",
+    sesoi: "",
+    optimistic: "",
+    pessimistic: "",
+    justification: "",
+    referenceValue: "",
+    tolerance: "",
+  }),
   inference: InferenceSchema.default({ test: "", alpha: "", sided: "", correction: "", bayes: "" }),
   falsification: FalsificationSchema.default({ supports: "", falsifies: "", inconclusive: "" }),
   auxiliaryAssumptions: z.array(z.string()).default([]),
   notes: z.string().default(""),
+  /**
+   * The label the source document gave this hypothesis ("H2", "Prediction 1b"), kept on import.
+   * Used as the hypothesis label when every hypothesis has a distinct one (see `labelHypotheses`).
+   */
+  sourceLabel: z.string().default(""),
 });
 export type Hypothesis = z.infer<typeof HypothesisSchema>;
+
+/** Every qualification of a hypothesis that names something: the first slot, then the extra ones. */
+export function qualifiersOf(h: Hypothesis): Qualifier[] {
+  const first = h.qualification || h.qualifier ? [{ qualification: h.qualification, qualifier: h.qualifier }] : [];
+  return [...first, ...(h.extraQualifiers ?? [])].filter((q) => q.qualification || q.qualifier);
+}
+
+/** Every reference a hypothesis uses (first, second, all qualifiers), blanks removed, in order. */
+export function hypothesisRefs(h: Hypothesis): string[] {
+  return [h.first, h.second, ...qualifiersOf(h).map((q) => q.qualifier)].filter(Boolean);
+}
 
 export const StudyContextSchema = z.object({
   title: z.string().default(""),

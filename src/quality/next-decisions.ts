@@ -16,7 +16,7 @@
  * This only re-reads the results of criteria.ts; it never changes a status, and there is
  * deliberately no score.
  */
-import type { Project } from "../hypothesis/schema.js";
+import { hypothesisRefs, type Project } from "../hypothesis/schema.js";
 import { labelHypotheses } from "../hypothesis/generate.js";
 import { checkHypothesis, type CheckResult, type Status } from "./criteria.js";
 
@@ -69,7 +69,9 @@ const any =
   (r: CheckResult) =>
     preds.some((p) => p(r));
 
-const NOT_EQUIVALENCE = (r: CheckResult) => !/equivalence/i.test(r.message);
+// A direction "fail" that is about missing bounds (equivalence bounds, a non-inferiority/superiority
+// margin, a point prediction's value and tolerance) is answered in the bounds panel, not the parts panel.
+const NOT_EQUIVALENCE = (r: CheckResult) => !/equivalence|margin|tolerance/i.test(r.message);
 
 /** Fixed order = ranking order within a tier. */
 const DECISIONS: Rule[] = [
@@ -150,7 +152,7 @@ function title(id: DecisionId, project: Project, hypothesisId: string, results: 
       return v?.name.trim() ? `Compared to what? “${v.name.trim()}” is one group or condition` : "Compared to what?";
     }
     case "measures": {
-      const names = [h.first, h.second, h.qualifier]
+      const names = hypothesisRefs(h)
         .filter((r) => r.startsWith("v:"))
         .map((r) => project.variables.find((v) => v.id === r.slice(2)))
         .filter((v) => v && v.name.trim() && !v.operationalization.trim())

@@ -67,7 +67,7 @@ describe("hypothesis package", () => {
     project.context.population = "Undergraduates";
     project.variables[0].operationalization = "Actigraphy";
     project.hypotheses[0].falsification.falsifies = "90% CI within ±0.1";
-    project.hypotheses[0].effectSize = { metric: "r", sesoi: "0.1", optimistic: "", pessimistic: "", justification: "" };
+    project.hypotheses[0].effectSize = { metric: "r", sesoi: "0.1", optimistic: "", pessimistic: "", justification: "", referenceValue: "", tolerance: "" };
     const text = packageText(hypothesisPackage(project, labelHypotheses(project.hypotheses)[0]));
     expect(text).toContain("Who: Undergraduates");
     expect(text).toContain("  Sleep: Actigraphy");

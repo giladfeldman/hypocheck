@@ -20,6 +20,7 @@ import { associationById } from "../hypothesis/vocab.js";
 import { extractionPrompt, parseExtraction, type Extracted } from "../ai/tasks.js";
 import { anchorQuote, makeAnchor } from "./anchor.js";
 import {
+  DirectionSchema,
   GRAPH_FORMAT,
   GRAPH_FORMAT_VERSION,
   occurrenceId,
@@ -260,8 +261,11 @@ export async function extractLedger(bundle: DocumentBundle, llm: LlmClient, opti
         };
 
         const assoc = associationById(x.association);
-        const direction: HypothesisNode["fields"]["direction"] = assoc
-          ? { state: "inferred", value: assoc.direction, evidenceIds: [st.id], method }
+        // The graph format (0.1.0) has no margin/point direction class; those stay "not located"
+        // rather than being forced into a class that would misstate them.
+        const graphDirection = assoc ? DirectionSchema.safeParse(assoc.direction) : undefined;
+        const direction: HypothesisNode["fields"]["direction"] = graphDirection?.success
+          ? { state: "inferred", value: graphDirection.data, evidenceIds: [st.id], method }
           : notLocated(doc.id);
 
         // Status: never a default. "confirmatory" only when the statement's paragraph says so.

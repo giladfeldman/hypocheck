@@ -3,7 +3,7 @@
  * unresolved part shown as "[not specified]" so a draft never reads as a complete
  * scientific statement (design review 2026-10-18). Pure.
  */
-import type { Project } from "./schema.js";
+import { hypothesisRefs, type Project } from "./schema.js";
 import { labelHypotheses, predictionSentence, refName, type Labelled } from "./generate.js";
 
 export const NOT_SPECIFIED = "[not specified]";
@@ -25,7 +25,7 @@ const val = (s: string | undefined) => (s && s.trim() ? s.trim().replace(/\s*\n\
 export function hypothesisPackage(project: Project, l: Labelled): HypothesisPackage {
   const h = l.hypothesis;
   const sentence = predictionSentence(project, h);
-  const measures = [h.first, h.second, h.qualifier]
+  const measures = hypothesisRefs(h)
     .filter((r) => r.startsWith("v:"))
     .map((r) => project.variables.find((v) => v.id === r.slice(2)))
     .filter((v, i, arr) => v && v.name.trim() && arr.indexOf(v) === i)

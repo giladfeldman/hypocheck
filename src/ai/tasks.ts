@@ -13,7 +13,7 @@
  *  - Every result records which model produced it.
  */
 import { z } from "zod";
-import { emptyProject, newHypothesis, newVariable, type Hypothesis, type IdOptions, type Project } from "../hypothesis/schema.js";
+import { emptyProject, hypothesisRefs, newHypothesis, newVariable, type Hypothesis, type IdOptions, type Project } from "../hypothesis/schema.js";
 import { ASSOCIATIONS, HYPOTHESIS_KINDS, VARIABLE_ROLES, VARIABLE_TYPES } from "../hypothesis/vocab.js";
 import { predictionSentence } from "../hypothesis/generate.js";
 import { CRITERIA } from "../quality/criteria.js";
@@ -114,6 +114,15 @@ const nullableStr = z
 // ───────────────────────── extraction ─────────────────────────
 
 const ASSOC_IDS = ASSOCIATIONS.map((a) => a.id);
+/**
+ * The association ids the prompts offer the model. Frozen at the v0.3 list so the prompt text stays
+ * byte-identical (model-routing measurements depend on it; DOWNSTREAM.md). The margin and point
+ * associations added in v0.4.0 are set by the user in the builder; replies may still name them.
+ */
+const PROMPT_ASSOC_IDS = [
+  "increased", "more_frequent", "decreased", "less_frequent", "different", "interaction",
+  "moderates", "strengthens", "weakens", "same_as", "above_chance", "below_chance",
+];
 const TYPE_IDS = VARIABLE_TYPES.map((t) => t.id);
 
 const ExtractedItemSchema = z.object({
@@ -218,7 +227,7 @@ export function extractionPrompt(
     `"quote": the exact sentence(s) from the document stating it, copied character-for-character — complete, never shortened with "..." and never reworded (the quote is checked against the document); when one sentence states several predictions, give that same whole sentence as the quote of each, ` +
     `"first_variable": short name of the predictor/manipulation in the document's own words (plain words, not code-style names like number_of_traits), ` +
     `"first_variable_type": one of ${JSON.stringify(TYPE_IDS)} or null, ` +
-    `"association": one of ${JSON.stringify(ASSOC_IDS)} (increased = higher/more, decreased = lower/less, different = no direction given, same_as = no difference predicted), ` +
+    `"association": one of ${JSON.stringify(PROMPT_ASSOC_IDS)} (increased = higher/more, decreased = lower/less, different = no direction given, same_as = no difference predicted), ` +
     `"second_variable": short name of the outcome or null, "second_variable_type": as above or null, ` +
     `"comparison": the comparison group/condition if stated ("compared to …") or null, ` +
     `"kind": one of "focal","auxiliary","manipulation_check","exploratory","confirmatory", ` +
@@ -317,9 +326,13 @@ export function extractionToProject(
         justification: x.expected_effect_size
           ? `Expected effect stated in the source: ${x.expected_effect_size} (this is not a smallest effect of interest).`
           : "",
+        referenceValue: "",
+        tolerance: "",
       },
       inference: { test: x.test, alpha: "", sided: "", correction: "", bayes: "" },
       falsification: { supports: "", falsifies: x.falsification, inconclusive: "" },
+      // The document's own label ("H2"), kept so the project can show it (d-79d3e8).
+      sourceLabel: (x.label ?? "").trim(),
     }, options);
     if (x.comparison) {
       h.qualification = "compared_to";
@@ -395,7 +408,7 @@ export function partsPrompt(sentence: string): { system: string; prompt: string 
   const prompt =
     `Return JSON: {"predictor": what varies or is manipulated (short noun phrase), ` +
     `"outcome": what is measured (short noun phrase), ` +
-    `"association": one of ${JSON.stringify(ASSOC_IDS)} or null — increased = higher predictor goes with higher outcome (\"better performance\" counts as higher), ` +
+    `"association": one of ${JSON.stringify(PROMPT_ASSOC_IDS)} or null — increased = higher predictor goes with higher outcome (\"better performance\" counts as higher), ` +
     `decreased = higher predictor goes with lower outcome, different = a difference with no direction, same_as = no difference predicted, null = the sentence states no relationship direction, ` +
     `"comparison": the group or condition compared against, copied from the sentence, or null, ` +
     `"population": who the prediction is about, copied from the sentence, or null}\n\n` +
@@ -461,7 +474,7 @@ export function parseFill(text: string): FillSuggestion[] | null {
 }
 
 const FILL_FIELD_HELP: Record<FillField, string> = {
-  association: `the expected direction, one of ${JSON.stringify(ASSOC_IDS)}`,
+  association: `the expected direction, one of ${JSON.stringify(PROMPT_ASSOC_IDS)}`,
   population: "who the prediction is about (a population a study like this would sample)",
   first_measure: "how the first variable would be measured or manipulated (a concrete, commonly used operationalisation)",
   second_measure: "how the second variable would be measured (a concrete, commonly used measure)",
@@ -542,7 +555,7 @@ export function describeHypothesis(project: Project, h: Hypothesis): string {
   const lines = [
     `Statement: ${predictionSentence(project, h)}`,
     `Status: ${kind}`,
-    `Variables:\n${[h.first, h.second, h.qualifier].filter(Boolean).map(varLine).filter(Boolean).join("\n")}`,
+    `Variables:\n${hypothesisRefs(h).map(varLine).filter(Boolean).join("\n")}`,
     h.theory && `Theory: ${h.theory}`,
     h.mechanism && `Mechanism: ${h.mechanism}`,
     h.derivation && `Derivation: ${h.derivation}`,

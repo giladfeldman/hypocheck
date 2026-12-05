@@ -109,6 +109,10 @@ export async function projectXlsx(project: Project): Promise<Buffer> {
     "Auxiliary assumptions",
     "Derivation from theory",
     "Theory at stake",
+    "Reference value (chance level / predicted value)",
+    "Tolerance",
+    "Further qualifications",
+    "Label in the source document",
   ];
   cols.forEach((h, i) => (ds.getRow(1).getCell(i + 1).value = h));
   project.hypotheses.forEach((h, i) => {
@@ -133,6 +137,13 @@ export async function projectXlsx(project: Project): Promise<Buffer> {
       h.auxiliaryAssumptions.join("\n"),
       h.derivation,
       h.theoryAtStake,
+      h.effectSize.referenceValue,
+      h.effectSize.tolerance,
+      (h.extraQualifiers ?? [])
+        .filter((q) => q.qualification && q.qualifier)
+        .map((q) => `${QUALIFICATIONS.find((x) => x.id === q.qualification)?.label ?? q.qualification}: ${refName(project, q.qualifier)}`)
+        .join("\n"),
+      h.sourceLabel,
     ];
     vals.forEach((v, j) => (ds.getRow(2 + i).getCell(j + 1).value = v));
   });

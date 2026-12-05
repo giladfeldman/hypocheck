@@ -11,7 +11,7 @@
  *    E1 exploratory, U1 other) instead of a bare "H" in the templates;
  *  - spaces around "compared to" / "in the condition of".
  */
-import type { Hypothesis, Project, Variable } from "./schema.js";
+import { qualifiersOf, type Hypothesis, type Project, type Variable } from "./schema.js";
 import { ASSOCIATIONS, QUALIFICATIONS, VARIABLE_ROLES, VARIABLE_TYPES, associationById } from "./vocab.js";
 
 export type Labelled = {
@@ -51,6 +51,10 @@ export function labelHypotheses(hypotheses: Hypothesis[]): Labelled[] {
   let main = 0;
   const unlistedCounters: Record<string, number> = {};
   const out: Labelled[] = [];
+  // Keep the source document's labels (d-79d3e8) only when EVERY row has one and they are all
+  // distinct; a mix of document and generated labels could show two different rows as "H2".
+  const source = hypotheses.map((h) => (h.sourceLabel ?? "").trim());
+  const useSource = source.length > 0 && source.every(Boolean) && new Set(source.map((x) => x.toLowerCase())).size === source.length;
   groups.forEach((group, gi) => {
     const head = group[0];
     const listed = head.listing !== "unlisted";
@@ -67,7 +71,7 @@ export function labelHypotheses(hypotheses: Hypothesis[]): Labelled[] {
       const inherits = !listed && !h.kind ? head.kind : h.kind;
       out.push({
         hypothesis: h,
-        label: group.length > 1 ? `${base}${letter(i)}` : base,
+        label: useSource ? (h.sourceLabel ?? "").trim() : group.length > 1 ? `${base}${letter(i)}` : base,
         listed,
         effectiveKind: inherits,
         groupIndex: gi,
@@ -114,9 +118,16 @@ export function predictionSentence(project: Project, h: Hypothesis, tense: "will
     s = `${a} [association not chosen] ${quote(refName(project, h.second))}`;
   } else {
     s = assoc.phrase.replace("{A}", a).replace("{B}", quote(refName(project, h.second)));
+    // The fixed value of a chance-level or point prediction, when given ("above chance level (25%)").
+    const value = h.effectSize.referenceValue?.trim();
+    const tolerance = h.effectSize.tolerance?.trim();
+    if (assoc.direction === "point") s += ` (${value || "[value]"}${tolerance ? ` ± ${tolerance}` : ""})`;
+    else if (assoc.direction === "chance" && value) s += ` (${value})`;
   }
-  const qual = QUALIFICATIONS.find((q) => q.id === h.qualification);
-  if (qual && h.qualifier) s += ` ${qual.phrase.replace("{C}", quote(refName(project, h.qualifier)))}`;
+  for (const q of qualifiersOf(h)) {
+    const qual = QUALIFICATIONS.find((x) => x.id === q.qualification);
+    if (qual && q.qualifier) s += ` ${qual.phrase.replace("{C}", quote(refName(project, q.qualifier)))}`;
+  }
   if (tense === "would") s = s.replace(" will ", " would ");
   return s;
 }

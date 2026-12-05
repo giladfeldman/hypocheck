@@ -69,7 +69,10 @@ for (const issue of toPluginIssues(report)) console.log(issue.severity, issue.ti
   the app; saved projects keep loading).
 - `StudyContextSchema`, `StudyContext`; `VariableSchema`, `Variable`; `HypothesisSchema`, `Hypothesis`;
   `EffectSizeSchema`, `InferenceSchema`, `FalsificationSchema`; `RefSchema`, `Ref` (`"v:<id>"` variable,
-  `"h:<id>"` named effect).
+  `"h:<id>"` named effect). `EffectSize` (the effect-size block, including `referenceValue` for a chance level or
+  predicted value and `tolerance` for a point prediction) and `emptyEffectSize()`. `QualifierSchema`, `Qualifier` (one
+  further qualification in `extraQualifiers`); `qualifiersOf(h)` lists every qualification and `hypothesisRefs(h)` every
+  variable or named effect a hypothesis uses.
 - `emptyProject()`, `newVariable(partial, options)`, `newHypothesis(partial, options)`.
 - Ids: `newId(prefix)` is the default generator (time + counter + random, the app's format). Pass
   `{ idGen }` (`IdOptions`, `IdGenerator`) to any creating function for deterministic ids, e.g.
