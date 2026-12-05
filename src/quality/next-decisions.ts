@@ -16,7 +16,7 @@
  * This only re-reads the results of criteria.ts; it never changes a status, and there is
  * deliberately no score.
  */
-import { hypothesisRefs, type Project } from "../hypothesis/schema.js";
+import { resolvedVariables, type Project } from "../hypothesis/schema.js";
 import { labelHypotheses } from "../hypothesis/generate.js";
 import { checkHypothesis, type CheckResult, type Status } from "./criteria.js";
 
@@ -142,21 +142,22 @@ function title(id: DecisionId, project: Project, hypothesisId: string, results: 
   const h = project.hypotheses.find((x) => x.id === hypothesisId)!;
   switch (id) {
     case "complete":
-      return "Complete the prediction: what varies, what you measure, and which way";
+      return results.some((r) => r.criterion === "single_claim" && r.status === "fail" && /circular/i.test(r.message))
+        ? "This hypothesis is circular: it uses its own named effect. Choose a different variable or effect"
+        : "Complete the prediction: what varies, what you measure, and which way";
     case "direction":
       return "Which way do you expect the effect to go?";
     case "population":
       return "Who is this prediction about?";
     case "comparison": {
+      if (results.some((r) => r.criterion === "comparison" && /chance level/i.test(r.message))) return "Which value is chance level here?";
       const v = project.variables.find((x) => `v:${x.id}` === h.first);
       return v?.name.trim() ? `Compared to what? “${v.name.trim()}” is one group or condition` : "Compared to what?";
     }
     case "measures": {
-      const names = hypothesisRefs(h)
-        .filter((r) => r.startsWith("v:"))
-        .map((r) => project.variables.find((v) => v.id === r.slice(2)))
-        .filter((v) => v && v.name.trim() && !v.operationalization.trim())
-        .map((v) => v!.name.trim());
+      const names = resolvedVariables(project, h)
+        .vars.filter((v) => v.name.trim() && !v.operationalization.trim())
+        .map((v) => v.name.trim());
       const uniq = [...new Set(names)];
       return uniq.length ? `How will you measure or manipulate ${joinAnd(uniq.map((n) => `“${n}”`))}?` : "How will you measure or manipulate each variable?";
     }
@@ -164,8 +165,12 @@ function title(id: DecisionId, project: Project, hypothesisId: string, results: 
       return results.some((r) => r.criterion === "falsification" && r.status === "warn" && /not significant/i.test(r.message))
         ? "“Not significant” alone cannot count against it: what result would?"
         : "What result would count against this prediction?";
-    case "bounds":
+    case "bounds": {
+      const dir = results.find((r) => r.criterion === "direction" && r.status === "fail");
+      if (dir && /point prediction|tolerance/i.test(dir.message)) return "What value do you predict, and how far may a result lie from it?";
+      if (dir && /margin/i.test(dir.message)) return "What is the non-inferiority or superiority margin?";
       return "What is the smallest effect that would matter?";
+    }
     case "inference":
       return "How will you decide? Name the test and the threshold";
     case "definite":

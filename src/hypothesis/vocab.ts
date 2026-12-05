@@ -150,6 +150,10 @@ export function associationFromLegacy(raw: string): string | undefined {
   if (/^(decreases?|decreased|lower|less than)\b/.test(s)) return "decreased";
   if (/^less frequent/.test(s)) return "less_frequent";
   if (/interaction/.test(s)) return "interaction";
+  // Directional moderation before plain moderation: the export writes "strengthen (directional
+  // moderation)", which the moderation rule would otherwise read as non-directional (consult 2026-12-05).
+  if (/^strengthen/.test(s)) return "strengthens";
+  if (/^weaken/.test(s)) return "weakens";
   if (/moderat|modulat/.test(s)) return "moderates";
   if (/dif/.test(s)) return "different";
   return undefined;

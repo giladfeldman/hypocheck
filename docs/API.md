@@ -28,6 +28,7 @@ type Qualifier = { qualification: string; qualifier: Ref };
 emptyEffectSize(): EffectSize;           // every field blank
 qualifiersOf(h): Qualifier[];            // the first qualification slot, then extraQualifiers, blanks removed
 hypothesisRefs(h): Ref[];                // first, second and every qualifier, blanks removed
+resolvedVariables(project, h): { vars: Variable[]; cycle: boolean }; // variables reached through named effects (h:) at any depth; cycle = an effect leads back to h itself
 type StudyContext = { title; researchQuestion; phenomenon; population; discipline; design; samplingPlan; dag: string };
 type Project = { schemaVersion: 1; context: StudyContext; variables: Variable[]; hypotheses: Hypothesis[] };
 type IdGenerator = (prefix: string) => string;   // prefix "v" or "h"

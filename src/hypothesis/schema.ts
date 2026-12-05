@@ -122,6 +122,36 @@ export function hypothesisRefs(h: Hypothesis): string[] {
   return [h.first, h.second, ...qualifiersOf(h).map((q) => q.qualifier)].filter(Boolean);
 }
 
+/**
+ * The variables a hypothesis rests on, following named effects ("h:<id>") to the hypotheses that
+ * define them, at any depth. `cycle` is true only when a named effect leads back to this hypothesis
+ * itself (H1 uses H2's effect and H2 uses H1's); a hypothesis that merely uses an effect from some
+ * other circular pair is not itself circular (that pair is flagged on its own rows). Each hypothesis
+ * is visited once, so shared ("diamond") effects cost linear time.
+ */
+export function resolvedVariables(project: Project, h: Hypothesis): { vars: Variable[]; cycle: boolean } {
+  const vars = new Map<string, Variable>();
+  const seen = new Set<string>([h.id]);
+  let cycle = false;
+  const walk = (x: Hypothesis) => {
+    for (const ref of hypothesisRefs(x)) {
+      if (ref.startsWith("v:")) {
+        const v = project.variables.find((y) => y.id === ref.slice(2));
+        if (v) vars.set(v.id, v);
+      } else if (ref.startsWith("h:")) {
+        const id = ref.slice(2);
+        if (id === h.id) cycle = true;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const next = project.hypotheses.find((y) => y.id === id);
+        if (next) walk(next);
+      }
+    }
+  };
+  walk(h);
+  return { vars: [...vars.values()], cycle };
+}
+
 export const StudyContextSchema = z.object({
   title: z.string().default(""),
   researchQuestion: z.string().default(""),

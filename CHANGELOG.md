@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.4.0 (2026-12-05)
+
+**Added**
+- Margin and point predictions: associations `non_inferior` and `superior_by_margin` (direction class `margin`;
+  the margin is the smallest effect of interest) and `equals_value` (class `point`, with
+  `effectSize.referenceValue` and `effectSize.tolerance`). Criterion 4 fails a margin prediction without its
+  margin and a point prediction without its value or with a zero tolerance; `usableTolerance(s)`.
+- Chance level: `effectSize.referenceValue` holds the chance value of an above/below-chance prediction;
+  criterion 5 warns while it is missing, and severity (16) does not pass until it is stated.
+- Several qualifiers per hypothesis: `extraQualifiers` (a comparison and a moderator or covariate together).
+  `qualifiersOf(h)` and `hypothesisRefs(h)` are the readers every criterion, export and prompt now use.
+- Named effects are followed at any depth: `resolvedVariables(project, h)`. Operationalization (2),
+  manipulation checks (12), severity's correlational wording and the "Use it" package's measures include the
+  variables a named effect rests on. A hypothesis that uses its own effect, directly or through others, fails
+  criterion 3 as circular; one that merely uses an effect from another circular pair does not.
+- `sourceLabel`: the document's own label ("H2"), used when every hypothesis has a distinct one. An extracted
+  label is kept only when the document contains it.
+- Effect metrics: hazard ratio, incidence rate ratio, log response ratio, area under the curve.
+- XLSX export/import columns 21-24 on the details tab (reference value, tolerance, further qualifications,
+  source label); "strengthen"/"weaken" now survive an export and re-import (they came back as non-directional).
+- `tests/reference-hypotheses.test.ts`: known-good hypotheses across fields that must raise no warning, and
+  known-bad ones that must.
+
+**Changed**
+- Criterion 15 cites Scheel et al. (2021) only for why a prediction must follow from the theory it tests; the
+  advice to name the theory at stake is the PCI RR study design table's (`Criterion.sourceNote`).
+- Next decisions ask the right question for a missing chance value, a point prediction's value, a margin and a
+  circular hypothesis. The results template and the PCI RR design table state a point prediction's value and
+  tolerance and a margin as a margin.
+
+The AI prompt text is unchanged (the prompts still list the v0.3 associations); the critique prompt lists the extra qualifiers only when a hypothesis has them.
+
 ## v0.3.1 (2026-10-23)
 
 **Changed**

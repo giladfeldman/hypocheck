@@ -3,7 +3,8 @@
  * unresolved part shown as "[not specified]" so a draft never reads as a complete
  * scientific statement (design review 2026-10-18). Pure.
  */
-import { hypothesisRefs, type Project } from "./schema.js";
+import { qualifiersOf, resolvedVariables, type Project } from "./schema.js";
+import { associationById } from "./vocab.js";
 import { labelHypotheses, predictionSentence, refName, type Labelled } from "./generate.js";
 
 export const NOT_SPECIFIED = "[not specified]";
@@ -25,14 +26,18 @@ const val = (s: string | undefined) => (s && s.trim() ? s.trim().replace(/\s*\n\
 export function hypothesisPackage(project: Project, l: Labelled): HypothesisPackage {
   const h = l.hypothesis;
   const sentence = predictionSentence(project, h);
-  const measures = hypothesisRefs(h)
-    .filter((r) => r.startsWith("v:"))
-    .map((r) => project.variables.find((v) => v.id === r.slice(2)))
-    .filter((v, i, arr) => v && v.name.trim() && arr.indexOf(v) === i)
-    .map((v) => ({ name: v!.name.trim(), how: val(v!.operationalization) }));
+  // Variables used directly and those a named effect rests on (consult 2026-12-05).
+  const measures = resolvedVariables(project, h)
+    .vars.filter((v) => v.name.trim())
+    .map((v) => ({ name: v.name.trim(), how: val(v.operationalization) }));
   const es = h.effectSize;
+  const direction = associationById(h.association)?.direction;
   const bounds =
-    val(es.sesoi) !== null
+    direction === "point" && val(es.referenceValue) && val(es.tolerance)
+      ? `predicted value ${es.referenceValue.trim()} ± ${es.tolerance.trim()}${es.metric ? ` (${es.metric})` : ""}`
+      : val(es.sesoi) !== null && direction === "margin"
+        ? `margin ${es.metric ? `${es.metric} ` : ""}${es.sesoi.trim()}`
+        : val(es.sesoi) !== null
       ? `${es.metric ? `${es.metric} ` : ""}${es.sesoi.trim()}`
       : val(es.optimistic) && val(es.pessimistic)
         ? `between ${es.pessimistic.trim()} (pessimistic) and ${es.optimistic.trim()} (optimistic)${es.metric ? ` on ${es.metric}` : ""}`
@@ -43,7 +48,7 @@ export function hypothesisPackage(project: Project, l: Labelled): HypothesisPack
     label: l.label,
     prediction: `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`,
     population: val(h.population) ?? val(project.context.population),
-    comparison: h.qualification === "compared_to" && h.qualifier ? val(refName(project, h.qualifier)) : null,
+    comparison: ((q) => (q ? val(refName(project, q.qualifier)) : null))(qualifiersOf(h).find((q) => q.qualification === "compared_to")),
     measures,
     smallestEffect: bounds,
     test,

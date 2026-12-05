@@ -99,7 +99,7 @@ describe("the document's own labels", () => {
   it("extraction keeps the label the document gave", () => {
     const ex = parseExtraction(JSON.stringify({ hypotheses: [{ label: "H4", quote: "q", first_variable: "A", association: "increased", second_variable: "B" }] }));
     expect(ex).not.toBeNull();
-    const { project } = extractionToProject("q", ex!);
+    const { project } = extractionToProject("H4: q", ex!);
     expect(project.hypotheses[0].sourceLabel).toBe("H4");
   });
 });

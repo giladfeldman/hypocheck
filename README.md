@@ -18,7 +18,7 @@ spreadsheet by Bjørn Sætrevik and team.
 ## Install
 
 ```bash
-npm install github:giladfeldman/hypocheck#v0.3.1
+npm install github:giladfeldman/hypocheck#v0.4.0
 # only if you use the Word / Excel exports:
 npm install docx exceljs
 ```
@@ -108,7 +108,9 @@ for (const issue of toPluginIssues(report)) console.log(issue.severity, issue.ti
 - `checkHypothesis(project, l, all)` → `CheckResult[]`; `checkProject(project)` → `ProjectIssue[]`.
 - `Status`: `"pass" | "warn" | "fail" | "na" | "pending"` (`pending` = not yet assessable: the part the
   criterion reads is still empty; it is neither a pass nor a failure).
-- `hasEffectBounds(h)` (a SESOI, or both an optimistic and a pessimistic bound) and `predictionBoundsDone(h)`.
+- `hasEffectBounds(h)` (a SESOI, or both an optimistic and a pessimistic bound; for a point prediction a usable tolerance) and `predictionBoundsDone(h)`;
+  `usableTolerance(s)` (a tolerance that is written and not zero). A margin prediction needs the margin itself as the SESOI.
+- `resolvedVariables(project, h)`: the variables a hypothesis rests on, following named effects at any depth, and whether an effect leads back to the hypothesis itself (circular).
 - `CITATIONS`, `Citation`, `cite(...ids)`. Every DOI is checked against Crossref by `npm run verify:citations`.
 
 ### Sentence parsing and the "ready to use" package

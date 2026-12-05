@@ -207,7 +207,13 @@ export function resultsTemplate(project: Project, l: Labelled): string {
   const test = h.inference.test.trim() || "[statistical test]";
   let s = `Hypothesis ${l.label} stated that ${predictionSentence(project, h, "would")}. This was tested with ${test}.`;
   s += ` The estimate was [effect size and 95% CI].`;
-  if (h.effectSize.optimistic.trim() && h.effectSize.pessimistic.trim()) {
+  const direction = associationById(h.association)?.direction;
+  if (direction === "point" && h.effectSize.referenceValue.trim()) {
+    const tol = h.effectSize.tolerance.trim();
+    s += ` Compared with the predicted value (${h.effectSize.referenceValue.trim()}${tol ? ` ± ${tol}` : ""}), the estimate was [within / outside / inconclusive relative to] the tolerance.`;
+  } else if (direction === "margin" && h.effectSize.sesoi.trim()) {
+    s += ` Compared with the margin (${h.effectSize.sesoi.trim()}), the confidence interval [lay entirely on the predicted side of / crossed / lay on the wrong side of] it.`;
+  } else if (h.effectSize.optimistic.trim() && h.effectSize.pessimistic.trim()) {
     s += ` This falls in the [optimistic / acceptable / concerning / inconclusive] zone (optimistic bound: ${h.effectSize.optimistic.trim()}; pessimistic bound: ${h.effectSize.pessimistic.trim()}).`;
   } else if (h.effectSize.sesoi.trim()) {
     s += ` Compared with the smallest effect size of interest (${h.effectSize.sesoi.trim()}), the effect was [larger than / equivalent to zero within / inconclusive relative to] it.`;
@@ -262,8 +268,11 @@ export function designTable(project: Project): DesignTableRow[] {
       .filter(Boolean)
       .join("; ");
     const es = h.effectSize;
+    const direction = associationById(h.association)?.direction;
     const sens = [
-      es.sesoi && `SESOI ${es.metric ? `(${es.metric}) ` : ""}= ${es.sesoi}`,
+      direction === "point" && es.referenceValue && `predicted value ${es.referenceValue}${es.tolerance ? ` ± ${es.tolerance}` : ""}`,
+      direction === "chance" && es.referenceValue && `chance level ${es.referenceValue}`,
+      es.sesoi && `${direction === "margin" ? "margin" : "SESOI"} ${es.metric ? `(${es.metric}) ` : ""}= ${es.sesoi}`,
       es.optimistic && `optimistic bound ${es.optimistic}`,
       es.pessimistic && `pessimistic bound ${es.pessimistic}`,
       es.justification,

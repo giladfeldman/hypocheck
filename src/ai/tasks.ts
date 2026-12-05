@@ -268,6 +268,17 @@ export type ExtractedItem = {
   quoteShortened: boolean;
 };
 
+/**
+ * The model's label for a hypothesis ("H2"), kept only when the document contains it as a whole
+ * token: the quote is checked against the source, so the label must be too (consult 2026-12-05).
+ */
+function labelInSource(source: string, label: string | undefined): string {
+  const l = (label ?? "").trim();
+  if (!l) return "";
+  const esc = l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^A-Za-z0-9])${esc}(?![A-Za-z0-9])`, "i").test(source) ? l : "";
+}
+
 /** Build a Project from an extraction. Variables are de-duplicated by case-insensitive name. */
 export function extractionToProject(
   source: string,
@@ -332,7 +343,7 @@ export function extractionToProject(
       inference: { test: x.test, alpha: "", sided: "", correction: "", bayes: "" },
       falsification: { supports: "", falsifies: x.falsification, inconclusive: "" },
       // The document's own label ("H2"), kept so the project can show it (d-79d3e8).
-      sourceLabel: (x.label ?? "").trim(),
+      sourceLabel: labelInSource(source, x.label),
     }, options);
     if (x.comparison) {
       h.qualification = "compared_to";
