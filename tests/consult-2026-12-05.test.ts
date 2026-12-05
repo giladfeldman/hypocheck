@@ -187,3 +187,24 @@ describe("consult 2026-12-05: document labels from a model are checked", () => {
     expect(extractionToProject("H4: We expect that exercise reduces falls.", ex).project.hypotheses[0].sourceLabel).toBe("H4");
   });
 });
+
+describe("hc-review 2026-12-05: display agrees with the checks", () => {
+  it("the package does not present a zero tolerance as a usable one", () => {
+    const { p, y } = base();
+    const h = newHypothesis({ first: `v:${y.id}`, association: "equals_value" });
+    h.effectSize.referenceValue = "120";
+    h.effectSize.tolerance = "0";
+    p.hypotheses = [h];
+    expect(hypothesisPackage(p, labelHypotheses(p.hypotheses)[0]).smallestEffect).toBeNull();
+  });
+  it("the results template of a margin prediction without its margin asks for the margin, not zones", () => {
+    const { p, a, b, y } = base();
+    const h = newHypothesis({ first: `v:${a.id}`, association: "non_inferior", second: `v:${y.id}`, qualification: "compared_to", qualifier: `v:${b.id}` });
+    h.effectSize.optimistic = "d = 0.2";
+    h.effectSize.pessimistic = "d = -0.1";
+    p.hypotheses = [h];
+    const t = resultsTemplate(p, labelHypotheses(p.hypotheses)[0]);
+    expect(t).toContain("[margin]");
+    expect(t).not.toContain("zone");
+  });
+});

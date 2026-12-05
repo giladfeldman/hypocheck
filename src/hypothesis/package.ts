@@ -5,6 +5,7 @@
  */
 import { qualifiersOf, resolvedVariables, type Project } from "./schema.js";
 import { associationById } from "./vocab.js";
+import { usableTolerance } from "../quality/criteria.js";
 import { labelHypotheses, predictionSentence, refName, type Labelled } from "./generate.js";
 
 export const NOT_SPECIFIED = "[not specified]";
@@ -33,11 +34,11 @@ export function hypothesisPackage(project: Project, l: Labelled): HypothesisPack
   const es = h.effectSize;
   const direction = associationById(h.association)?.direction;
   const bounds =
-    direction === "point" && val(es.referenceValue) && val(es.tolerance)
+    direction === "point" && val(es.referenceValue) && usableTolerance(es.tolerance)
       ? `predicted value ${es.referenceValue.trim()} ± ${es.tolerance.trim()}${es.metric ? ` (${es.metric})` : ""}`
       : val(es.sesoi) !== null && direction === "margin"
         ? `margin ${es.metric ? `${es.metric} ` : ""}${es.sesoi.trim()}`
-        : val(es.sesoi) !== null
+          : val(es.sesoi) !== null
       ? `${es.metric ? `${es.metric} ` : ""}${es.sesoi.trim()}`
       : val(es.optimistic) && val(es.pessimistic)
         ? `between ${es.pessimistic.trim()} (pessimistic) and ${es.optimistic.trim()} (optimistic)${es.metric ? ` on ${es.metric}` : ""}`

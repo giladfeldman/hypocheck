@@ -211,8 +211,8 @@ export function resultsTemplate(project: Project, l: Labelled): string {
   if (direction === "point" && h.effectSize.referenceValue.trim()) {
     const tol = h.effectSize.tolerance.trim();
     s += ` Compared with the predicted value (${h.effectSize.referenceValue.trim()}${tol ? ` ± ${tol}` : ""}), the estimate was [within / outside / inconclusive relative to] the tolerance.`;
-  } else if (direction === "margin" && h.effectSize.sesoi.trim()) {
-    s += ` Compared with the margin (${h.effectSize.sesoi.trim()}), the confidence interval [lay entirely on the predicted side of / crossed / lay on the wrong side of] it.`;
+  } else if (direction === "margin") {
+    s += ` Compared with the margin (${h.effectSize.sesoi.trim() || "[margin]"}), the confidence interval [lay entirely on the predicted side of / crossed / lay on the wrong side of] it.`;
   } else if (h.effectSize.optimistic.trim() && h.effectSize.pessimistic.trim()) {
     s += ` This falls in the [optimistic / acceptable / concerning / inconclusive] zone (optimistic bound: ${h.effectSize.optimistic.trim()}; pessimistic bound: ${h.effectSize.pessimistic.trim()}).`;
   } else if (h.effectSize.sesoi.trim()) {
