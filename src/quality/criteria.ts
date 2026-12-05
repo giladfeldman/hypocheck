@@ -17,13 +17,14 @@
  * findings are regression tests in criteria.test.ts.
  *
  * 2026-10-18 (d-5b4e0d): every criterion now cites at least one DOI source. Criterion 15
- * adds Scheel et al. 2021 (abstract: tests inform theory only through a sound derivation
- * chain between test and theory); criterion 18 cites Lakens & DeBruine 2021 (abstract:
+ * adds Scheel et al. 2021 (tests inform theory only through a sound derivation chain between
+ * test and theory); narrowed 2026-12-05 (d-d66a37): Scheel et al. support only the "why", the
+ * advice to name the theory at stake is PCI RR's (sourceNote). Criterion 18 cites Lakens & DeBruine 2021 (abstract:
  * specify a test so that whether the prediction is corroborated can be evaluated
  * mechanically — a hedged rule cannot be). Criterion 18's hedge list is ours, so its
  * basis stays "convention".
  */
-import type { Hypothesis, Project, Variable } from "../hypothesis/schema.js";
+import { hypothesisRefs, qualifiersOf, resolvedVariables, type Hypothesis, type Project, type Variable } from "../hypothesis/schema.js";
 import { labelHypotheses, refName, type Labelled } from "../hypothesis/generate.js";
 import { associationById } from "../hypothesis/vocab.js";
 import { cite, type Citation } from "./citations.js";
@@ -49,6 +50,8 @@ export type Criterion = {
   why: string;
   fix: string;
   sources: Citation[];
+  /** Which source supports which part, when the sources back different parts of the criterion. */
+  sourceNote?: string;
   basis: "literature" | "convention";
 };
 
@@ -183,9 +186,12 @@ export const CRITERIA: Criterion[] = [
     id: "theory_at_stake",
     number: 15,
     title: "The theory that could be shown wrong is named",
-    why: "If no theory would be weakened by a failed prediction, the study cannot teach us much about theory.",
+    why: "A failed prediction counts against a theory only when the prediction follows from that theory through a clear chain of reasoning; if no theory would be weakened, the study cannot teach us much about theory.",
     fix: "Name the theory (or theory component) that would be shown wrong, incomplete or inadequate if the prediction fails.",
+    // Narrowed (d-d66a37): Scheel et al. (2021) support the "why" (a loose derivation chain means a
+    // failed prediction cannot falsify the theory); the advice to NAME the theory at stake is PCI RR's.
     sources: cite("pcirr", "scheel2021"),
+    sourceNote: "Scheel et al. (2021) support why a prediction must be tied to a theory; the advice to name the theory at stake comes from the PCI RR study design table.",
     basis: "literature",
   },
   {
@@ -229,8 +235,22 @@ function filled(s: string | undefined): boolean {
   return !!s && s.trim().length > 0;
 }
 
-/** A smallest effect of interest, or BOTH an optimistic and a pessimistic bound (criterion 7). */
+/**
+ * A tolerance a result can actually fall within: written, and not zero ("0", "± 0.0 m/s²"). An
+ * estimate never equals a value exactly, so a zero tolerance makes the prediction fail always.
+ */
+export function usableTolerance(s: string | undefined): boolean {
+  if (!filled(s)) return false;
+  const n = Number.parseFloat(s!.trim().replace(/^[±+]\s*/, ""));
+  return !(Number.isFinite(n) && n === 0);
+}
+
+/**
+ * A smallest effect of interest, or BOTH an optimistic and a pessimistic bound (criterion 7). For a
+ * point prediction the tolerance around the predicted value plays this role.
+ */
 export function hasEffectBounds(h: Hypothesis): boolean {
+  if (associationById(h.association)?.direction === "point" && usableTolerance(h.effectSize.tolerance)) return true;
   return filled(h.effectSize.sesoi) || (filled(h.effectSize.optimistic) && filled(h.effectSize.pessimistic));
 }
 
@@ -249,7 +269,7 @@ function isConfirmatory(l: Labelled): boolean {
 }
 
 function refsOf(h: Hypothesis): string[] {
-  return [h.first, h.second, h.qualifier].filter(Boolean);
+  return hypothesisRefs(h);
 }
 
 function r(criterion: string, status: Status, message: string): CheckResult {
@@ -275,20 +295,21 @@ export function checkHypothesis(project: Project, l: Labelled, all: Labelled[]):
   else if (variablesMissing) out.push(r("variables", "pending", "Not yet assessable: choose the variables of the prediction first."));
   else out.push(r("variables", "pass", "All variables are named and have a role."));
 
-  // 2 operationalized
-  const vars = refs.map((ref) => varOf(project, ref)).filter((v): v is Variable => !!v);
-  const unop = vars.filter((v) => !filled(v.operationalization));
-  if (!vars.length) out.push(r("operationalized", "na", "Only named effects are used; operationalize the variables they are built from."));
+  // 2 operationalized — variables used directly, and those a named effect is built from (d-e6acae)
+  const resolved = resolvedVariables(project, h);
+  const unop = resolved.vars.filter((v) => !filled(v.operationalization));
+  if (!resolved.vars.length)
+    out.push(r("operationalized", "na", refs.length ? "Only named effects are used, and they name no variables yet." : "No variables chosen yet."));
   else if (unop.length) out.push(r("operationalized", confirm ? "fail" : "warn", `Not yet operationalized: ${unop.map((v) => v.name).join(", ")}.`));
   else out.push(r("operationalized", "pass", "Every variable used here is operationalized."));
 
   // 3 single complete claim
-  const selfRef = refs.includes(`h:${h.id}`);
+  const selfRef = refs.includes(`h:${h.id}`) || resolved.cycle;
   const dup = new Set(refs).size !== refs.length;
   if (!h.first || !assoc || (assoc.needsSecond && !h.second)) {
     out.push(r("single_claim", "fail", "The prediction is incomplete: choose a first variable, an association and a second variable."));
   } else if (selfRef) {
-    out.push(r("single_claim", "fail", "The hypothesis uses its own named effect as a variable (circular)."));
+    out.push(r("single_claim", "fail", "The hypothesis is circular: it uses its own named effect, directly or through another hypothesis's effect."));
   } else if (dup) {
     out.push(r("single_claim", "fail", "The same variable appears twice in this hypothesis."));
   } else out.push(r("single_claim", "pass", "One complete prediction."));
@@ -311,28 +332,59 @@ export function checkHypothesis(project: Project, l: Labelled, all: Labelled[]):
         ? r("direction", "pass", "Equivalence prediction with equivalence bounds.")
         : r("direction", "fail", "An equivalence (\"no meaningful difference\") prediction needs equivalence bounds (SESOI)."),
     );
+  else if (assoc.direction === "margin")
+    out.push(
+      // The margin itself (the SESOI), not optimistic/pessimistic bounds: those describe the expected
+      // effect, not the line a non-inferiority or superiority test is run against (consult 2026-12-05).
+      filled(h.effectSize.sesoi)
+        ? r("direction", "pass", "One-sided prediction against a stated margin.")
+        : r("direction", "fail", "A non-inferiority or superiority prediction needs its margin: enter it as the smallest effect of interest."),
+    );
+  else if (assoc.direction === "point")
+    out.push(
+      filled(h.effectSize.referenceValue) && usableTolerance(h.effectSize.tolerance)
+        ? r("direction", "pass", "Point prediction with a predicted value and a tolerance.")
+        : r(
+            "direction",
+            "fail",
+            filled(h.effectSize.tolerance) && filled(h.effectSize.referenceValue)
+              ? "A tolerance of zero cannot be met: no estimate equals the predicted value exactly. State how far a result may lie from it."
+              : "A point prediction needs the predicted value and how far a result may lie from it (tolerance).",
+          ),
+    );
   else out.push(r("direction", "pass", "Direction stated."));
 
   // 5 comparison — a level of a categorical or binary variable always needs a reference
   const first = varOf(project, h.first);
   const groupFirst = first?.type === "categorical_level" || first?.type === "binary";
-  if (assoc?.direction === "chance") out.push(r("comparison", "pass", "Compared against chance level."));
+  if (assoc?.direction === "chance")
+    out.push(
+      filled(h.effectSize.referenceValue)
+        ? r("comparison", "pass", `Compared against chance level (${h.effectSize.referenceValue.trim()}).`)
+        : r("comparison", "warn", "Which value is chance level here (e.g. 50% with two options, 25% with four)?"),
+    );
+  else if (assoc?.direction === "point") out.push(r("comparison", "na", "A point prediction is compared with its predicted value."));
   else if (!groupFirst)
     out.push(
       r(
         "comparison",
         "na",
-        first ? "The first variable is not a group level, so the comparison is implicit (higher vs lower values)." : "The first term is a named effect; the comparison is defined in that hypothesis.",
+        first
+          ? "The first variable is not a group level, so the comparison is implicit (higher vs lower values)."
+          : h.first.startsWith("h:")
+            ? "The first term is a named effect; the comparison is defined in that hypothesis."
+            : "Not yet assessable: choose the first variable.",
       ),
     );
-  else if (h.qualification === "compared_to" && h.qualifier) out.push(r("comparison", "pass", "Reference condition stated."));
+  else if (qualifiersOf(h).some((q) => q.qualification === "compared_to" && q.qualifier))
+    out.push(r("comparison", "pass", "Reference condition stated."));
   else if (first?.type === "binary") out.push(r("comparison", "pass", `"${first.name}" is binary: the comparison is with its absence.`));
   else out.push(r("comparison", "warn", `"${first?.name}" is one level of a categorical variable — compared to which other level?`));
 
   // 6 functional form — only meaningful for non-group predictors
   if (filled(h.functionalForm)) out.push(r("form", "pass", "Form of the relationship stated."));
-  else if (groupFirst || assoc?.direction === "chance" || assoc?.direction === "equivalence")
-    out.push(r("form", "na", "A group difference, chance-level or equivalence prediction — the form is implied."));
+  else if (groupFirst || assoc?.direction === "chance" || assoc?.direction === "equivalence" || assoc?.direction === "margin" || assoc?.direction === "point")
+    out.push(r("form", "na", "A group difference, chance-level, equivalence, margin or point prediction — the form is implied."));
   else out.push(r("form", confirm ? "warn" : "na", "Form not stated (linear, threshold, curvilinear, interaction …)."));
 
   // 7 SESOI / bounds
@@ -382,7 +434,9 @@ export function checkHypothesis(project: Project, l: Labelled, all: Labelled[]):
   else out.push(r("auxiliary", "warn", "No auxiliary assumptions listed for this hypothesis."));
 
   // 12 manipulation validated
-  const manipulated = vars.filter((v) => v.role === "manipulated");
+  // Manipulations reached through a named effect count too (d-e6acae): "time pressure strengthens
+  // the decoy effect" rests on the decoy manipulation as much as the decoy hypothesis does.
+  const manipulated = resolved.vars.filter((v) => v.role === "manipulated");
   if (!confirm || !manipulated.length) {
     out.push(r("manipulation_check", "na", confirm ? "No manipulated variable in this hypothesis." : "Not required for exploratory or unlisted tests."));
   } else {
@@ -412,9 +466,13 @@ export function checkHypothesis(project: Project, l: Labelled, all: Labelled[]):
   else out.push(r("theory_at_stake", "warn", "No theory named."));
 
   // 16 severity (elements present; power is not assessed)
-  const directional = !!assoc && assoc.direction !== "nondirectional";
+  // Directional only once the direction check itself passes (a point prediction without its value,
+  // a margin without the margin) and, for chance, once chance level is stated (consult 2026-12-05).
+  const directionPassed = out.some((x) => x.criterion === "direction" && x.status === "pass");
+  const directional =
+    !!assoc && assoc.direction !== "nondirectional" && directionPassed && (assoc.direction !== "chance" || filled(h.effectSize.referenceValue));
   const counter = filled(f.falsifies);
-  const correlational = vars.length >= 2 && vars.every((v) => v.role !== "manipulated");
+  const correlational = resolved.vars.length >= 2 && resolved.vars.every((v) => v.role !== "manipulated");
   if (!confirm) out.push(r("severity", "na", "Not judged for exploratory or unlisted tests."));
   else if (!assoc) out.push(r("severity", "na", "Choose an association first."));
   else if (directional && bounded && counter) out.push(r("severity", "pass", "Direction, effect-size bounds and counter-evidence are all stated."));
@@ -468,7 +526,7 @@ export function checkProject(project: Project): ProjectIssue[] {
   if (dupNames.length) issues.push({ criterion: "variables", status: "fail", message: `Duplicate variable names: ${dupNames.join(", ")}.` });
   const unnamed = project.variables.filter((v) => !v.name.trim()).length;
   if (unnamed) issues.push({ criterion: "variables", status: "warn", message: `${unnamed} variable row(s) have no name.` });
-  const used = new Set(project.hypotheses.flatMap((h) => [h.first, h.second, h.qualifier]));
+  const used = new Set(project.hypotheses.flatMap((h) => hypothesisRefs(h)));
   const unused = project.variables.filter((v) => v.name.trim() && !used.has(`v:${v.id}`));
   if (unused.length)
     issues.push({ criterion: "variables", status: "warn", message: `Variables not used in any hypothesis (fine for descriptive or exclusion variables): ${unused.map((v) => v.name).join(", ")}.` });

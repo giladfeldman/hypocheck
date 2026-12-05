@@ -61,6 +61,16 @@ describe("nextDecisions — deterministic ranking", () => {
     expect(all.find((x) => x.id === "bounds")!.criteria).toEqual(expect.arrayContaining(["direction", "sesoi"]));
   });
 
+  it("a margin or point prediction without its values goes to the bounds decision, not 'complete the claim'", () => {
+    for (const association of ["non_inferior", "superior_by_margin", "equals_value"]) {
+      const p = sleepProject();
+      p.hypotheses[0].association = association;
+      const all = [...ids(p).next, ...ids(p).later];
+      expect(all.find((x) => x.criteria.includes("direction"))?.id, association).toBe("bounds");
+      expect(all.some((x) => x.id === "complete"), association).toBe(false);
+    }
+  });
+
   it("non-directional prediction asks for a direction in tier 1", () => {
     const p = sleepProject();
     p.hypotheses[0].association = "different";
@@ -109,7 +119,7 @@ describe("nextDecisions — deterministic ranking", () => {
       theoryAtStake: "Sleep-dependent consolidation",
       auxiliaryAssumptions: ["Actigraphy measures sleep validly"],
     });
-    h.effectSize = { metric: "r", sesoi: "0.10", optimistic: "", pessimistic: "", justification: "Smallest change in grade bands" };
+    h.effectSize = { metric: "r", sesoi: "0.10", optimistic: "", pessimistic: "", justification: "Smallest change in grade bands", referenceValue: "", tolerance: "" };
     h.inference = { test: "Pearson correlation", alpha: ".05", sided: "one", correction: "", bayes: "" };
     h.falsification = { supports: "r ≥ .10", falsifies: "90% CI within ±.10 (equivalence test)", inconclusive: "otherwise" };
     const d = ids(p);

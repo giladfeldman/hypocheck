@@ -172,10 +172,11 @@ export async function importLegacyXlsx(data: ArrayBuffer | Buffer, options: IdOp
   const ds = wb.getWorksheet("Hypothesizer details");
   if (ds) {
     hyps.forEach((h, i) => {
-      const c = Array.from({ length: 20 }, (_, j) => cellText(ds.getRow(2 + i).getCell(j + 1).value).trim());
+      const c = Array.from({ length: 24 }, (_, j) => cellText(ds.getRow(2 + i).getCell(j + 1).value).trim());
       h.population = c[1];
       h.functionalForm = c[2];
-      h.effectSize = { metric: c[3], sesoi: c[4], optimistic: c[5], pessimistic: c[6], justification: c[7] };
+      // Columns 21-24 were added in v0.4.0; older exports leave them blank.
+      h.effectSize = { metric: c[3], sesoi: c[4], optimistic: c[5], pessimistic: c[6], justification: c[7], referenceValue: c[20], tolerance: c[21] };
       h.samplingPlan = c[8];
       const sided = c[11] === "one" || c[11] === "two" ? c[11] : "";
       h.inference = { test: c[9], alpha: c[10], sided, correction: c[12], bayes: c[13] };
@@ -183,6 +184,20 @@ export async function importLegacyXlsx(data: ArrayBuffer | Buffer, options: IdOp
       h.auxiliaryAssumptions = c[17] ? c[17].split("\n").map((x) => x.trim()).filter(Boolean) : [];
       h.derivation = c[18];
       h.theoryAtStake = c[19];
+      // "Further qualifications": one per line, "<qualification label>: <variable or effect name>".
+      h.extraQualifiers = c[22]
+        ? c[22].split("\n").flatMap((line) => {
+            const m = line.match(/^\s*([^:]+):\s*(.+)$/);
+            const qual = m ? qualificationFromLegacy(m[1]) : undefined;
+            if (!m || !qual) {
+              if (line.trim()) warnings.push(`Hypothesizer details row ${2 + i}: unreadable further qualification "${line.trim()}".`);
+              return [];
+            }
+            const qualifier = resolve(m[2], 2 + i, "W");
+            return qualifier ? [{ qualification: qual, qualifier }] : [];
+          })
+        : [];
+      h.sourceLabel = c[23];
     });
   }
 

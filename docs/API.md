@@ -11,20 +11,33 @@ type Variable = { id: string; name: string; role: string; type: string; descript
 type Hypothesis = {
   id: string; theory: string; mechanism: string; effectName: string;
   listing: "main" | "subset" | "unlisted";
-  first: Ref; association: string; second: Ref; qualification: string; qualifier: Ref; kind: string;
+  first: Ref; association: string; second: Ref; qualification: string; qualifier: Ref;
+  extraQualifiers: Qualifier[];          // further qualifications ("compared to" AND "controlling for")
+  kind: string;
   derivation: string; theoryAtStake: string; population: string; samplingPlan: string; functionalForm: string;
-  effectSize: { metric: string; sesoi: string; optimistic: string; pessimistic: string; justification: string };
+  effectSize: EffectSize;
   inference: { test: string; alpha: string; sided: "" | "one" | "two"; correction: string; bayes: string };
   falsification: { supports: string; falsifies: string; inconclusive: string };
   auxiliaryAssumptions: string[]; notes: string;
+  sourceLabel: string;                   // the source document's own label ("H2"); used as the label when every row has a distinct one
 };
+type EffectSize = { metric: string; sesoi: string; optimistic: string; pessimistic: string; justification: string;
+  referenceValue: string;                // chance level (above/below chance) or the predicted value (point prediction)
+  tolerance: string };                   // point prediction: allowed distance from the predicted value
+type Qualifier = { qualification: string; qualifier: Ref };
+emptyEffectSize(): EffectSize;           // every field blank
+qualifiersOf(h): Qualifier[];            // the first qualification slot, then extraQualifiers, blanks removed
+hypothesisRefs(h): Ref[];                // first, second and every qualifier, blanks removed
+resolvedVariables(project, h): { vars: Variable[]; cycle: boolean }; // variables reached through named effects (h:) at any depth; cycle = an effect leads back to h itself
 type StudyContext = { title; researchQuestion; phenomenon; population; discipline; design; samplingPlan; dag: string };
 type Project = { schemaVersion: 1; context: StudyContext; variables: Variable[]; hypotheses: Hypothesis[] };
 type IdGenerator = (prefix: string) => string;   // prefix "v" or "h"
 interface IdOptions { idGen?: IdGenerator }
 
 // Vocabularies
-type DirectionClass = "positive" | "negative" | "nondirectional" | "equivalence" | "chance";
+type DirectionClass = "positive" | "negative" | "nondirectional" | "equivalence" | "chance"
+  | "margin"                             // one-sided against a margin (non-inferiority, superiority by a margin); margin = SESOI
+  | "point";                             // equals a predicted value within a tolerance
 type Association = { id: string; label: string; direction: DirectionClass; phrase: string; needsSecond: boolean };
 
 // Generation
@@ -38,6 +51,7 @@ type DesignTableRow = { label; question; hypothesis; samplingPlan; analysisPlan;
 type Status = "pass" | "warn" | "fail" | "na" | "pending";
 type CheckResult = { criterion: string; status: Status; message: string };
 type Criterion = { id: string; number: number; title: string; why: string; fix: string; sources: Citation[];
+  sourceNote?: string;                   // which source supports which part, when they back different parts
   basis: "literature" | "convention" };
 type Citation = { id: string; short: string; full: string; doi?: string; url?: string; titleCheck?: string };
 type Scorecard = { label: string; hypothesis: Hypothesis; results: CheckResult[]; passed: number;

@@ -29,7 +29,7 @@ function complete(): Project {
     derivation: "Theory says cheater detection is domain-specific; social rules recruit it; therefore fewer confirmatory selections.",
     theoryAtStake: "Domain-specific cheater detection",
     functionalForm: "difference",
-    effectSize: { metric: "Cohen's d", sesoi: "0.2", optimistic: "", pessimistic: "", justification: "Smallest effect judged theoretically meaningful (half the effect the theory implies)" },
+    effectSize: { metric: "Cohen's d", sesoi: "0.2", optimistic: "", pessimistic: "", justification: "Smallest effect judged theoretically meaningful (half the effect the theory implies)", referenceValue: "", tolerance: "" },
     inference: { test: "Welch t-test", alpha: ".05", sided: "one", correction: "", bayes: "" },
     falsification: {
       supports: "The effect is negative and the one-sided test against d = 0 is significant at .05",

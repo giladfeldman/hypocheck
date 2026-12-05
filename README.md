@@ -18,7 +18,7 @@ spreadsheet by Bjørn Sætrevik and team.
 ## Install
 
 ```bash
-npm install github:giladfeldman/hypocheck#v0.3.1
+npm install github:giladfeldman/hypocheck#v0.4.0
 # only if you use the Word / Excel exports:
 npm install docx exceljs
 ```
@@ -69,7 +69,10 @@ for (const issue of toPluginIssues(report)) console.log(issue.severity, issue.ti
   the app; saved projects keep loading).
 - `StudyContextSchema`, `StudyContext`; `VariableSchema`, `Variable`; `HypothesisSchema`, `Hypothesis`;
   `EffectSizeSchema`, `InferenceSchema`, `FalsificationSchema`; `RefSchema`, `Ref` (`"v:<id>"` variable,
-  `"h:<id>"` named effect).
+  `"h:<id>"` named effect). `EffectSize` (the effect-size block, including `referenceValue` for a chance level or
+  predicted value and `tolerance` for a point prediction) and `emptyEffectSize()`. `QualifierSchema`, `Qualifier` (one
+  further qualification in `extraQualifiers`); `qualifiersOf(h)` lists every qualification and `hypothesisRefs(h)` every
+  variable or named effect a hypothesis uses.
 - `emptyProject()`, `newVariable(partial, options)`, `newHypothesis(partial, options)`.
 - Ids: `newId(prefix)` is the default generator (time + counter + random, the app's format). Pass
   `{ idGen }` (`IdOptions`, `IdGenerator`) to any creating function for deterministic ids, e.g.
@@ -105,7 +108,9 @@ for (const issue of toPluginIssues(report)) console.log(issue.severity, issue.ti
 - `checkHypothesis(project, l, all)` → `CheckResult[]`; `checkProject(project)` → `ProjectIssue[]`.
 - `Status`: `"pass" | "warn" | "fail" | "na" | "pending"` (`pending` = not yet assessable: the part the
   criterion reads is still empty; it is neither a pass nor a failure).
-- `hasEffectBounds(h)` (a SESOI, or both an optimistic and a pessimistic bound) and `predictionBoundsDone(h)`.
+- `hasEffectBounds(h)` (a SESOI, or both an optimistic and a pessimistic bound; for a point prediction a usable tolerance) and `predictionBoundsDone(h)`;
+  `usableTolerance(s)` (a tolerance that is written and not zero). A margin prediction needs the margin itself as the SESOI.
+- `resolvedVariables(project, h)`: the variables a hypothesis rests on, following named effects at any depth, and whether an effect leads back to the hypothesis itself (circular).
 - `CITATIONS`, `Citation`, `cite(...ids)`. Every DOI is checked against Crossref by `npm run verify:citations`.
 
 ### Sentence parsing and the "ready to use" package

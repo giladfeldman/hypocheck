@@ -38,9 +38,11 @@ export type VariableType = (typeof VARIABLE_TYPES)[number]["id"];
  *  - positive/negative: a directional prediction
  *  - nondirectional: a difference/interaction with no sign
  *  - equivalence: a predicted absence of a meaningful effect (needs SESOI bounds)
- *  - chance: compared against a fixed chance level
+ *  - chance: compared against a fixed chance level (the value goes in effectSize.referenceValue)
+ *  - margin: one-sided against a margin (non-inferiority, superiority by a margin; the margin is the SESOI)
+ *  - point: equals a predicted value within a tolerance (effectSize.referenceValue and .tolerance)
  */
-export type DirectionClass = "positive" | "negative" | "nondirectional" | "equivalence" | "chance";
+export type DirectionClass = "positive" | "negative" | "nondirectional" | "equivalence" | "chance" | "margin" | "point";
 
 export type Association = {
   id: string;
@@ -64,6 +66,11 @@ export const ASSOCIATIONS: Association[] = [
   { id: "strengthens", label: "strengthen (directional moderation)", direction: "positive", phrase: "{A} will strengthen {B}", needsSecond: true },
   { id: "weakens", label: "weaken (directional moderation)", direction: "negative", phrase: "{A} will weaken {B}", needsSecond: true },
   { id: "same_as", label: "be equivalent to (no meaningful difference)", direction: "equivalence", phrase: "{A} will not be associated with a meaningful difference in {B}", needsSecond: true },
+  // Clinical trials: one-sided against a margin (Piaggio et al., 2012). The margin is entered as the SESOI.
+  { id: "non_inferior", label: "be non-inferior to (one-sided margin)", direction: "margin", phrase: "{A} will not be associated with {B} worse than the non-inferiority margin", needsSecond: true },
+  { id: "superior_by_margin", label: "be superior by more than a margin", direction: "margin", phrase: "{A} will be associated with {B} better by more than the superiority margin", needsSecond: true },
+  // Point prediction (e.g. physics): the predicted value and its tolerance go in the effect-size fields.
+  { id: "equals_value", label: "equal a predicted value (point prediction)", direction: "point", phrase: "{A} will equal the predicted value", needsSecond: false },
   { id: "above_chance", label: "be above chance level", direction: "chance", phrase: "{A} will be above chance level", needsSecond: false },
   { id: "below_chance", label: "be below chance level", direction: "chance", phrase: "{A} will be below chance level", needsSecond: false },
 ];
@@ -114,6 +121,10 @@ export const EFFECT_METRICS = [
   "Raw difference (units of the measure)",
   "Proportion / percentage points",
   "Standardised β",
+  "Hazard ratio (HR)",
+  "Incidence rate ratio (IRR)",
+  "Log response ratio (lnRR)",
+  "Area under the curve (AUC)",
   "Other",
 ] as const;
 
@@ -130,12 +141,19 @@ export function associationFromLegacy(raw: string): string | undefined {
   // is not read as "higher" and "not be different from" is not read as "different".
   if (/(above|higher than|more than) chance/.test(s)) return "above_chance";
   if (/(below|lower than|less than) chance/.test(s)) return "below_chance";
+  if (/non-?inferior/.test(s)) return "non_inferior";
+  if (/superior/.test(s)) return "superior_by_margin";
+  if (/point prediction|equal (to )?(the )?predicted value/.test(s)) return "equals_value";
   if (/same as|equivalen|\b(not|no|n't)\b.*\bdif/.test(s)) return "same_as";
   if (/^(increases?|increased|higher|more than)\b/.test(s)) return "increased";
   if (/^more frequent/.test(s)) return "more_frequent";
   if (/^(decreases?|decreased|lower|less than)\b/.test(s)) return "decreased";
   if (/^less frequent/.test(s)) return "less_frequent";
   if (/interaction/.test(s)) return "interaction";
+  // Directional moderation before plain moderation: the export writes "strengthen (directional
+  // moderation)", which the moderation rule would otherwise read as non-directional (consult 2026-12-05).
+  if (/^strengthen/.test(s)) return "strengthens";
+  if (/^weaken/.test(s)) return "weakens";
   if (/moderat|modulat/.test(s)) return "moderates";
   if (/dif/.test(s)) return "different";
   return undefined;

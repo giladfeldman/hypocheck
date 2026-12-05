@@ -133,7 +133,7 @@ describe("design table", () => {
         second: `v:${y.id}`,
         theoryAtStake: "Theory T",
         samplingPlan: "N = 200 gives 90% power for d = 0.2 one-sided",
-        effectSize: { metric: "Cohen's d", sesoi: "0.2", optimistic: "0.5", pessimistic: "0.1", justification: "" },
+        effectSize: { metric: "Cohen's d", sesoi: "0.2", optimistic: "0.5", pessimistic: "0.1", justification: "", referenceValue: "", tolerance: "" },
         inference: { test: "Welch t-test", alpha: ".05", sided: "one", correction: "", bayes: "" },
         falsification: { supports: "d ≥ 0.2, p < .05", falsifies: "90% CI within ±0.2", inconclusive: "otherwise" },
       }),
