@@ -172,7 +172,12 @@ export async function importLegacyXlsx(data: ArrayBuffer | Buffer, options: IdOp
   const ds = wb.getWorksheet("Hypothesizer details");
   if (ds) {
     hyps.forEach((h, i) => {
-      const c = Array.from({ length: 24 }, (_, j) => cellText(ds.getRow(2 + i).getCell(j + 1).value).trim());
+      // The export writes a hypothesis and its details on the same row number. Blank hypothesis rows were
+      // skipped above, so the details row follows the sheet row, not the position in the list.
+      const detailsRow = raws[i].row;
+      const c = Array.from({ length: 24 }, (_, j) => cellText(ds.getRow(detailsRow).getCell(j + 1).value).trim());
+      if (c[0] && h.effectName && key(c[0]) !== key(h.effectName))
+        warnings.push(`Row ${detailsRow}: the details tab names the effect "${stripQuotes(c[0])}", the hypotheses tab "${h.effectName}". Check that the details belong to this hypothesis.`);
       h.population = c[1];
       h.functionalForm = c[2];
       // Columns 21-24 were added in v0.4.0; older exports leave them blank.
@@ -190,10 +195,10 @@ export async function importLegacyXlsx(data: ArrayBuffer | Buffer, options: IdOp
             const m = line.match(/^\s*([^:]+):\s*(.+)$/);
             const qual = m ? qualificationFromLegacy(m[1]) : undefined;
             if (!m || !qual) {
-              if (line.trim()) warnings.push(`Hypothesizer details row ${2 + i}: unreadable further qualification "${line.trim()}".`);
+              if (line.trim()) warnings.push(`Hypothesizer details row ${detailsRow}: unreadable further qualification "${line.trim()}".`);
               return [];
             }
-            const qualifier = resolve(m[2], 2 + i, "W");
+            const qualifier = resolve(m[2], detailsRow, "W");
             return qualifier ? [{ qualification: qual, qualifier }] : [];
           })
         : [];

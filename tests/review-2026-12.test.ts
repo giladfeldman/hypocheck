@@ -13,6 +13,8 @@ import {
   makeAnchor, toPluginIssues,
 } from "../src/experimental/index.js";
 import { sha256 } from "../src/index.js";
+import ExcelJS from "exceljs";
+import { importLegacyXlsx, projectXlsx } from "../src/export-xlsx.js";
 
 describe("sentence parser: negated predictions are refused, not read as their opposite", () => {
   it.each([
@@ -211,6 +213,35 @@ describe("prediction sentence: variable names are inserted literally", () => {
   it("control: an ordinary name in both tenses", () => {
     expect(plain).toContain("will");
     expect(sentence("sleep", "would")).toBe(plain.replace(" will ", " would "));
+  });
+});
+
+describe("spreadsheet import: the details stay with their hypothesis", () => {
+  const roundTrip = async (edit: (sheet: ExcelJS.Worksheet) => void) => {
+    const p = emptyProject();
+    p.variables.push(newVariable({ id: "x", name: "sleep", role: "predictor" }), newVariable({ id: "y", name: "scores", role: "outcome" }));
+    for (const k of ["A", "M", "B"])
+      p.hypotheses.push(newHypothesis({ id: `h${k}`, first: "v:x", second: "v:y", association: "increased", effectName: `effect ${k}`, population: `population ${k}` }));
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await projectXlsx(p)) as unknown as ArrayBuffer);
+    edit(wb.getWorksheet("Specify hypotheses")!);
+    const back = await importLegacyXlsx((await wb.xlsx.writeBuffer()) as unknown as ArrayBuffer);
+    return { pairs: back.project.hypotheses.map((h) => [h.effectName, h.population]), warnings: back.warnings };
+  };
+  it("a cleared hypothesis row does not shift the details of the rows below it", async () => {
+    const r = await roundTrip((s) => { for (let c = 1; c <= 12; c++) s.getRow(3).getCell(c).value = null; });
+    expect(r.pairs).toEqual([["effect A", "population A"], ["effect B", "population B"]]);
+  });
+  it("a deleted hypothesis row (the rows below move up) is reported", async () => {
+    const r = await roundTrip((s) => {
+      for (let c = 1; c <= 12; c++) { s.getRow(3).getCell(c).value = s.getRow(4).getCell(c).value; s.getRow(4).getCell(c).value = null; }
+    });
+    expect(r.warnings.join(" ")).toMatch(/details tab names the effect "effect M"/);
+  });
+  it("control: an untouched export comes back without a warning", async () => {
+    const r = await roundTrip(() => {});
+    expect(r.pairs).toEqual([["effect A", "population A"], ["effect M", "population M"], ["effect B", "population B"]]);
+    expect(r.warnings).toEqual([]);
   });
 });
 
