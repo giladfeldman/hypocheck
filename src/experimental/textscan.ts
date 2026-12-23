@@ -200,7 +200,7 @@ const NOT_DONE_BEFORE = new RegExp(
 );
 // Up to n words between the mention and its verb; a conjunction or another verb starts a new clause.
 const FILLER = (n: number) =>
-  `^\\s*(?:(?!(?:and|or|but|whereas|who|whose|do|does|did|have|when|if|once|after|before|while|although|because|since|that|which|where|was|were|is|are|has|had)\\b)[\\w-]+\\s+){0,${n}}?`;
+  `^\\s*(?:(?!(?:and|or|but|yet|so|as|though|whereas|whilst|unless|until|who|whose|do|does|did|have|when|if|once|after|before|while|although|because|since|that|which|where|was|were|is|are|has|had)\\b)[\\w-]+\\s+){0,${n}}?`;
 // "We did not specify a SESOI before data collection" and "not set a priori" are about when, not whether.
 const TIMING_AFTER = /^[^.;]{0,60}\b(?:pre-?regist\w*|protocol|a\s+priori|in\s+advance|beforehand|before)\b/i;
 const NEITHER_BEFORE = new RegExp(`\\b(?:neither|nor)\\s+${ARTICLE}$`, "i");

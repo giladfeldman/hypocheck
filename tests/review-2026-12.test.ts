@@ -108,6 +108,13 @@ describe("a basis for an absence claim that the text says was not used", () => {
     "We computed a Bayes factor but gender was not examined.",
     "We do not report the Bayes factors here (see Table S2).",
     "A TOST when outliers were not included gave the same result.",
+    "We computed a Bayes factor though age was not examined.",
+    "We report a Bayes factor as power was not computed.",
+    "We report a Bayes factor so power was not computed.",
+    "We report a Bayes factor yet power was not computed.",
+    "We report a Bayes factor whilst power was not computed.",
+    "We report a Bayes factor unless it was not computed.",
+    "We report a Bayes factor until age was not examined.",
   ])("control: %s still counts as a basis", (s) => expect(findAbsenceBasis(s).length).toBeGreaterThan(0));
   it("control: a stated basis is still located", () => {
     expect(findAbsenceBasis("An equivalence test with bounds of d = ±0.2 was significant.").map((m) => m.pattern)).toEqual(["equivalence"]);
@@ -217,26 +224,68 @@ describe("prediction sentence: variable names are inserted literally", () => {
 });
 
 describe("spreadsheet import: the details stay with their hypothesis", () => {
-  const roundTrip = async (edit: (sheet: ExcelJS.Worksheet) => void) => {
+  const COLS = 12;
+  const roundTrip = async (edit: (sheet: ExcelJS.Worksheet) => void, names = ["effect A", "effect M", "effect B"]) => {
     const p = emptyProject();
     p.variables.push(newVariable({ id: "x", name: "sleep", role: "predictor" }), newVariable({ id: "y", name: "scores", role: "outcome" }));
-    for (const k of ["A", "M", "B"])
-      p.hypotheses.push(newHypothesis({ id: `h${k}`, first: "v:x", second: "v:y", association: "increased", effectName: `effect ${k}`, population: `population ${k}` }));
+    ["A", "M", "B"].forEach((k, i) =>
+      p.hypotheses.push(newHypothesis({ id: `h${k}`, first: "v:x", second: "v:y", association: "increased", effectName: names[i], population: `population ${k}` })));
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await projectXlsx(p)) as unknown as ArrayBuffer);
     edit(wb.getWorksheet("Specify hypotheses")!);
     const back = await importLegacyXlsx((await wb.xlsx.writeBuffer()) as unknown as ArrayBuffer);
     return { pairs: back.project.hypotheses.map((h) => [h.effectName, h.population]), warnings: back.warnings };
   };
+  const clear = (s: ExcelJS.Worksheet, r: number) => { for (let c = 1; c <= COLS; c++) s.getRow(r).getCell(c).value = null; };
+  const move = (s: ExcelJS.Worksheet, from: number, to: number) => {
+    for (let c = 1; c <= COLS; c++) s.getRow(to).getCell(c).value = s.getRow(from).getCell(c).value;
+    clear(s, from);
+  };
   it("a cleared hypothesis row does not shift the details of the rows below it", async () => {
-    const r = await roundTrip((s) => { for (let c = 1; c <= 12; c++) s.getRow(3).getCell(c).value = null; });
+    const r = await roundTrip((s) => clear(s, 3));
     expect(r.pairs).toEqual([["effect A", "population A"], ["effect B", "population B"]]);
+    expect(r.warnings).toEqual(['The details tab, row 3, "effect M", belongs to no imported hypothesis and was not read.']);
   });
-  it("a deleted hypothesis row (the rows below move up) is reported", async () => {
+  it("the same without effect names", async () => {
+    const r = await roundTrip((s) => clear(s, 3), ["", "", ""]);
+    expect(r.pairs).toEqual([["", "population A"], ["", "population B"]]);
+  });
+  it("a deleted hypothesis row (the rows below move up) keeps every hypothesis with its own details", async () => {
+    const r = await roundTrip((s) => { clear(s, 3); move(s, 4, 3); });
+    expect(r.pairs).toEqual([["effect A", "population A"], ["effect B", "population B"]]);
+    expect(r.warnings.join(" ")).toMatch(/row 3, "effect M", belongs to no imported hypothesis/);
+  });
+  it("a blank row inserted above a hypothesis keeps every hypothesis with its own details", async () => {
+    const r = await roundTrip((s) => { move(s, 4, 5); move(s, 3, 4); });
+    expect(r.pairs).toEqual([["effect A", "population A"], ["effect M", "population M"], ["effect B", "population B"]]);
+    expect(r.warnings).toEqual([]);
+  });
+  it("a blank row inserted when the hypotheses have no names is reported", async () => {
+    const r = await roundTrip((s) => { move(s, 4, 5); move(s, 3, 4); }, ["", "", ""]);
+    expect(r.warnings.join(" ")).toMatch(/details tab, row 3, belongs to no imported hypothesis/);
+  });
+  it("a new hypothesis inserted between two others does not take a neighbour's details", async () => {
     const r = await roundTrip((s) => {
-      for (let c = 1; c <= 12; c++) { s.getRow(3).getCell(c).value = s.getRow(4).getCell(c).value; s.getRow(4).getCell(c).value = null; }
+      move(s, 4, 5); move(s, 3, 4);
+      for (let c = 1; c <= COLS; c++) s.getRow(3).getCell(c).value = s.getRow(2).getCell(c).value;
+      s.getRow(3).getCell(3).value = "effect N";
     });
+    expect(r.pairs).toEqual([["effect A", "population A"], ["effect N", ""], ["effect M", "population M"], ["effect B", "population B"]]);
+  });
+  it("a renamed effect keeps the details of its row, with a note to check them", async () => {
+    const r = await roundTrip((s) => { s.getRow(3).getCell(3).value = "effect Z"; });
+    expect(r.pairs).toEqual([["effect A", "population A"], ["effect Z", "population M"], ["effect B", "population B"]]);
     expect(r.warnings.join(" ")).toMatch(/details tab names the effect "effect M"/);
+  });
+  it("control: two hypotheses with one effect name are told apart by their row", async () => {
+    const r = await roundTrip(() => {}, ["same", "same", "effect B"]);
+    expect(r.pairs).toEqual([["same", "population A"], ["same", "population M"], ["effect B", "population B"]]);
+    expect(r.warnings).toEqual([]);
+  });
+  it("control: an untouched export without effect names comes back without a warning", async () => {
+    const r = await roundTrip(() => {}, ["", "", ""]);
+    expect(r.pairs).toEqual([["", "population A"], ["", "population M"], ["", "population B"]]);
+    expect(r.warnings).toEqual([]);
   });
   it("control: an untouched export comes back without a warning", async () => {
     const r = await roundTrip(() => {});

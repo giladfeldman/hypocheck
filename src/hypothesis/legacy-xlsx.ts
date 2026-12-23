@@ -171,11 +171,28 @@ export async function importLegacyXlsx(data: ArrayBuffer | Buffer, options: IdOp
   // Optional tab written by Hypothesizer's own export: the fields v0.5 has no column for.
   const ds = wb.getWorksheet("Hypothesizer details");
   if (ds) {
+    // The export writes a hypothesis and its details on the same row number and under the same effect name.
+    // The name decides when it is unique on both tabs, so a row cleared, deleted or inserted on the hypotheses
+    // tab moves no details. Otherwise the row number decides, unless its details belong to another hypothesis.
+    const count = (names: string[]) => names.reduce((m, n) => m.set(n, (m.get(n) ?? 0) + 1), new Map<string, number>());
+    const detailCell = (r: number, col: number) => cellText(ds.getRow(r).getCell(col).value).trim();
+    const nameOnRow = new Map<number, string>();
+    for (let r = XLSX_HYPOTHESIS_FIRST_ROW; r <= hypLast; r++) nameOnRow.set(r, key(detailCell(r, 1)));
+    const timesOnDetails = count([...nameOnRow.values()]);
+    const timesOnMain = count(hyps.map((h) => key(h.effectName)));
+    const rowByName = new Map<string, number>();
+    for (const [r, n] of nameOnRow) if (n && timesOnDetails.get(n) === 1 && timesOnMain.get(n) === 1) rowByName.set(n, r);
+    const claimed = new Set(rowByName.values());
+    const detailsRows = hyps.map((h, i) => rowByName.get(key(h.effectName)) ?? (claimed.has(raws[i].row) ? undefined : raws[i].row));
+    for (const [r] of nameOnRow) {
+      if (detailsRows.includes(r) || !Array.from({ length: 24 }, (_, j) => detailCell(r, j + 1)).some(Boolean)) continue;
+      const name = stripQuotes(detailCell(r, 1));
+      warnings.push(`The details tab, row ${r}, ${name ? `"${name}", ` : ""}belongs to no imported hypothesis and was not read.`);
+    }
     hyps.forEach((h, i) => {
-      // The export writes a hypothesis and its details on the same row number. Blank hypothesis rows were
-      // skipped above, so the details row follows the sheet row, not the position in the list.
-      const detailsRow = raws[i].row;
-      const c = Array.from({ length: 24 }, (_, j) => cellText(ds.getRow(detailsRow).getCell(j + 1).value).trim());
+      const detailsRow = detailsRows[i];
+      if (detailsRow === undefined) return;
+      const c = Array.from({ length: 24 }, (_, j) => detailCell(detailsRow, j + 1));
       if (c[0] && h.effectName && key(c[0]) !== key(h.effectName))
         warnings.push(`Row ${detailsRow}: the details tab names the effect "${stripQuotes(c[0])}", the hypotheses tab "${h.effectName}". Check that the details belong to this hypothesis.`);
       h.population = c[1];
