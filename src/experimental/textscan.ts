@@ -219,7 +219,7 @@ const NONE_DONE_AFTER = new RegExp(`${FILLER(2)}(?:was|were|is|are|has\\s+been|h
  * term" or "the best model did not include the interaction" is a model comparison, which is itself
  * a test; none of these is matched.
  */
-export function statedAsNotDone(text: string, start: number, end: number): boolean {
+function statedAsNotDone(text: string, start: number, end: number): boolean {
   const before = text.slice(Math.max(0, start - 80), start).replace(/’/g, "'");
   const after = text.slice(end, end + 80).replace(/’/g, "'");
   if (TIMING_AFTER.test(after)) return false;

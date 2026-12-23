@@ -260,11 +260,13 @@ hypothesis ledger, not a judge of whether hypotheses or papers are good. Design 
 ### Deterministic text scanners
 
 Pure, offset-exact, each with positive and hard-negative tests: `findTrendLanguage(text)` (`TREND_PATTERNS`),
-`findSupportLanguage(sentence)`, `findNonsignificance(text)` (`NONSIGNIFICANCE_PATTERNS`),
+`findSupportLanguage(sentence)`, `findNonsignificance(text)` (`NONSIGNIFICANCE_PATTERNS`; p values are
+compared with `NONSIGNIFICANCE_ALPHA`, .05),
 `findAbsenceClaims(text)` (`ABSENCE_CLAIM_PATTERNS`), `findRejectionClaims(text)` (`REJECTION_PATTERNS`),
 `findAbsenceBasis(text)` (`ABSENCE_BASIS_PATTERNS`), `findStatedSidedness(text)` → `SidednessMatch[]`,
 `labelInventory(text, sections)` → `LabelOccurrence[]`, `findHypothesisCountClaims(text)` → `CountClaim[]`,
-`findSubgroupSignificance(text)` (`SUBGROUP_PATTERNS`), `INTERACTION_TEST_RE`, `MODERATION_HYPOTHESIS_RE`;
+`findSubgroupSignificance(text)` (`SUBGROUP_PATTERNS`), `hasInteractionTest(text)` (`INTERACTION_TEST_RE`, without
+mentions the text says were not run), `MODERATION_HYPOTHESIS_RE`;
 section helpers `canonicalSection(label)`, `sectionClass(section)`, `rangesFor(text, sections, classes)`,
 `sentencesIn(text, ranges)` → `SentenceSpan[]`. Matches are `TextMatch`.
 
