@@ -435,7 +435,15 @@ const PREFIX =
 const POPULATION_PREFIX = /^(?:among|for|in)\s+([^,]{2,80}),\s*/i;
 const COMPARISON_TAIL = /\s*,?\s+(?:compared\s+(?:to|with)|relative\s+to|versus|vs\.?)\s+(.+)$/i;
 const MODERATION = /^(?:the\s+)?(?:effect|relationship|association|link|correlation|impact|influence)\s+(?:of|between)\b|\bmoderat\w*|\binteract\w*/i;
-const NEGATION = /\b(?:not|never|cannot)\b|n't\b/i;
+const NEGATION = /\b(?:not|never|cannot)\b|n['’]t\b/i;
+// Wording that reverses or withdraws the prediction without "not". The matchers read the verb and
+// the direction words only, so "will fail to increase" would otherwise parse as "will increase".
+// Tied to the relationship verb and not read inside a "who / that / which" clause, so "students who
+// barely sleep" or "students who fail to improve" in a variable name still parses.
+const NEGATED_RELATION = new RegExp(
+  `(?<!\\b(?:who|that|which)\\s+(?:(?:is|are|was|were|do|does|did|will|often|sometimes|always|still|\\w+ly)\\s*){0,2})(?:\\b(?:fail(?:s|ed|ing)?\\s+to|unlikely\\s+to|unable\\s+to|hardly|scarcely|barely|no\\s+longer)|n['’]t)\\s+(?:be\\s+)?(?:(?:positively|negatively)\\s+)?(?:${VERBS}|associated|correlated|related|linked|differ|differs|different)\\b|^\\s*neither\\b|\\bneither\\s+(?:${VERBS})\\b|\\b(?:${VERBS})\\s+neither\\b`,
+  "i",
+);
 
 function isCompound(core: string): boolean {
   const segments = core.split(/\s+(?:and|but|while|whereas)\s+/i);
@@ -489,6 +497,7 @@ export function parseHypothesisSentence(input: string): ParseResult {
     comparison: raw.comparison ?? comparison,
   });
 
+  if (NEGATED_RELATION.test(region.text)) return unsupported(text, "negated", notes);
   for (const m of MATCHERS_EQUIV) {
     const raw = m(region);
     if (raw) return finish(text, withShared(raw), notes);

@@ -128,13 +128,26 @@ export const NONSIGNIFICANCE_PATTERNS: [string, RegExp][] = [
   ["not_significant", /\bnot\s+(?:statistically\s+)?significant(?:ly)?\b/i],
   ["ns", /(?<![\w.])n\.s\.(?!\w)/i],
   ["did_not_reach", /\b(?:did\s+not|failed\s+to)\s+reach\s+(?:statistical\s+)?significance\b/i],
-  ["p_greater", /\bp\s*[>≥]\s*0?\.\d+/i],
-  ["p_equals_large", /\bp\s*=\s*0?\.(?:0[6-9]|[1-9])\d*\b/i],
+  ["p_greater", /\bp\s*[>≥]\s*0?\.\d+\b(?!\s*[×x*]\s*10)/i],
+  ["p_equals_large", /\bp\s*=\s*0?\.\d+\b(?!\s*[×x*]\s*10)/i],
 ];
 
-/** Wording that reports a non-significant result. */
+/** The significance level the two p-value patterns are read against. */
+export const NONSIGNIFICANCE_ALPHA = 0.05;
+
+/**
+ * Wording that reports a non-significant result. The two p-value patterns are compared as
+ * numbers against `NONSIGNIFICANCE_ALPHA`: "p = .051" counts, "p > .01" alone does not (it is
+ * compatible with p < .05; a paper that tests at a stricter level is not recognised), and a value
+ * written as a multiple of a power of ten is not read at all.
+ */
 export function findNonsignificance(text: string): TextMatch[] {
-  return scan(text, NONSIGNIFICANCE_PATTERNS);
+  return scan(text, NONSIGNIFICANCE_PATTERNS).filter((m) => {
+    if (m.pattern !== "p_greater" && m.pattern !== "p_equals_large") return true;
+    const value = Number.parseFloat(/0?\.\d+/.exec(m.exact)?.[0] ?? "");
+    if (!Number.isFinite(value)) return false;
+    return m.pattern === "p_greater" ? value >= NONSIGNIFICANCE_ALPHA : value > NONSIGNIFICANCE_ALPHA;
+  });
 }
 
 export const ABSENCE_CLAIM_PATTERNS: [string, RegExp][] = [
@@ -175,9 +188,53 @@ export const ABSENCE_BASIS_PATTERNS: [string, RegExp][] = [
   ["ci_rules_out", /\b(?:interval|CI)\s+(?:excluded|excludes|ruled\s+out|rules\s+out)\s+(?:effects?|values?)\b|\bruled?\s+out\s+effects?\s+(?:larger|greater|bigger)\s+than\b/i],
 ];
 
-/** Located bases for an absence or equivalence conclusion (equivalence test, Bayes factor, bounds). */
+const DONE = "conducted|performed|run|ran|tested|examined|computed|calculated|reported|specified|carried\\s+out|done|set|defined|used";
+const ACT = "tests?|tested|examine[sd]?|conduct(?:ed)?|run|ran|perform(?:ed)?|report(?:ed)?|comput(?:e|ed)|calculat(?:e|ed)|specif(?:y|ied)|set|define[sd]?|use[sd]?";
+const ARTICLE = "(?:(?:an?|the|any|our)\\s+)?";
+// "not" counts only with a verb of doing: "but not the interaction" reports a null result. "reported no
+// interaction" is a null result too, so that verb is left out of the "no" form.
+const NOT_DONE_BEFORE = new RegExp(
+  `(?:\\b(?:not|never)|n't)\\s+(?:(?:formally|directly|explicitly)\\s+)?(?:${ACT})\\s+(?:for\\s+)?${ARTICLE}$|\\b(?:conducted|performed|run|ran|computed|calculated|specified|carried\\s+out|used)\\s+no\\s+$`,
+  "i",
+);
+// Up to n words between the mention and its verb; a conjunction or another verb starts a new clause.
+const FILLER = (n: number) =>
+  `^\\s*(?:(?!(?:when|if|once|after|before|while|although|because|since|that|which|where|was|were|is|are|has|had)\\b)[\\w-]+\\s+){0,${n}}?`;
+// "We did not specify a SESOI before data collection" and "not set a priori" are about when, not whether.
+const TIMING_AFTER = /^[^.;]{0,60}\b(?:pre-?regist\w*|protocol|a\s+priori|in\s+advance|beforehand|before)\b/i;
+const NEITHER_BEFORE = new RegExp(`\\b(?:neither|nor)\\s+${ARTICLE}$`, "i");
+// "Neither a TOST nor a Bayes factor was computed": the verb decides ("... was significant" is a result).
+const NEITHER_DONE_AFTER = new RegExp(`${FILLER(6)}(?:was|were|is|are|has\\s+been|had\\s+been)\\s+(?:${DONE})\\b`, "i");
+const NOT_DONE_AFTER = new RegExp(
+  `${FILLER(2)}(?:(?:was|were|is|are|has\\s+been|had\\s+been)\\s+(?:not|never)|(?:was|were|is|are)n't|(?:has|had)n't\\s+been)\\s+(?:${DONE})\\b`,
+  "i",
+);
+const NONE_DONE_AFTER = new RegExp(`${FILLER(2)}(?:was|were|is|are|has\\s+been|had\\s+been)\\s+(?:${DONE})\\b`, "i");
+
+/**
+ * True when the text says the thing at `start`–`end` was NOT done: "no equivalence test was
+ * conducted", "we did not specify a SESOI", "the interaction was not tested". Deliberately
+ * narrow: "no significant interaction" and "the difference was not significant" report a test,
+ * "was not preregistered" says nothing about whether it was run, and "without the interaction
+ * term" or "the best model did not include the interaction" is a model comparison, which is itself
+ * a test; none of these is matched.
+ */
+export function statedAsNotDone(text: string, start: number, end: number): boolean {
+  const before = text.slice(Math.max(0, start - 80), start).replace(/’/g, "'");
+  const after = text.slice(end, end + 80).replace(/’/g, "'");
+  if (TIMING_AFTER.test(after)) return false;
+  if (NOT_DONE_BEFORE.test(before)) return true;
+  if (NOT_DONE_AFTER.test(after)) return true;
+  if (NEITHER_BEFORE.test(before)) return NEITHER_DONE_AFTER.test(after);
+  return /\bno\s+$/i.test(before) && NONE_DONE_AFTER.test(after);
+}
+
+/**
+ * Located bases for an absence or equivalence conclusion (equivalence test, Bayes factor, bounds).
+ * A mention that the text says was not done ("no equivalence test was conducted") is not a basis.
+ */
 export function findAbsenceBasis(text: string): TextMatch[] {
-  return scan(text, ABSENCE_BASIS_PATTERNS);
+  return scan(text, ABSENCE_BASIS_PATTERNS).filter((m) => !statedAsNotDone(text, m.start, m.end));
 }
 
 // ───────────────────────── sidedness (R4) ─────────────────────────
@@ -207,10 +264,12 @@ export interface LabelOccurrence {
 }
 
 const LABEL_RE =
-  /\b(?:H\s?(\d+)([a-z])?(?:\s*(?:[–—-]|to)\s*H?\s?(\d+)([a-z])?)?|[Hh]ypothes[ie]s\s+(\d+[a-z]?(?:\s*(?:,|and|&|or|[–—-]|to)\s*\d+[a-z]?)*))\b/g;
+  /\b(?:H\s?(\d+)([a-z])?(?:\s*(?:[–—-]|to)\s*H?\s?(\d+)([a-z])?)?|[Hh]ypothes[ie]s\s+(\d+[a-z]?(?:\s*(?:,|and|&|or|[–—-]|to)\s*\d+[a-z]?)*(?:(?<=,\s*\d+[a-z]?)\s*,\s*(?:and|or|&)\s*\d{1,2}[a-z]?(?!\d|\s*%))?))\b/g;
 
 function expand(fromNum: number, fromLetter: string | undefined, toNum: number, toLetter: string | undefined): string[] {
   if (fromLetter && toLetter && fromNum === toNum) {
+    // A reversed letter range ("H1b–H1a") keeps both ends, as a reversed number range does.
+    if (fromLetter > toLetter) return [`H${fromNum}${fromLetter}`, `H${toNum}${toLetter}`];
     const out: string[] = [];
     for (let c = fromLetter.charCodeAt(0); c <= toLetter.charCodeAt(0); c++) out.push(`H${fromNum}${String.fromCharCode(c)}`);
     return out;
@@ -239,7 +298,7 @@ export function labelInventory(text: string, sections: Section[] = []): LabelOcc
       const a = Number(m[1]);
       labels = m[3] !== undefined ? expand(a, m[2], Number(m[3]), m[4]) : [`H${a}${m[2] ?? ""}`];
     } else {
-      const parts = m[5].split(/\s*(?:,|and|&|or)\s*/).flatMap((p) => {
+      const parts = m[5].split(/\s*(?:,\s*(?:and|or|&)|,|and|&|or)\s*/).flatMap((p) => {
         const r = /^(\d+)([a-z])?\s*(?:[–—-]|to)\s*(\d+)([a-z])?$/.exec(p.trim());
         if (r) return expand(Number(r[1]), r[2], Number(r[3]), r[4]);
         return [`H${p.trim()}`];
@@ -302,6 +361,18 @@ export function findSubgroupSignificance(text: string): TextMatch[] {
 /** Wording that reports a test of the difference itself (an interaction or a comparison of effects). */
 export const INTERACTION_TEST_RE =
   /\binteraction\b|\bmoderation\s+(?:test|analysis|effect)\b|\bdifference\s+between\s+(?:the\s+)?(?:effects|slopes|coefficients|correlations)\b/i;
+
+/**
+ * True when the text reports a test of the difference itself. A mention that the text says was
+ * not run ("no interaction test was conducted", "we did not test the interaction") does not count.
+ */
+export function hasInteractionTest(text: string): boolean {
+  const g = new RegExp(INTERACTION_TEST_RE.source, "gi");
+  for (const m of text.matchAll(g)) {
+    if (m.index !== undefined && !statedAsNotDone(text, m.index, m.index + m[0].length)) return true;
+  }
+  return false;
+}
 
 /** Hypothesis wording that predicts moderation (the effect differs between groups or conditions). */
 export const MODERATION_HYPOTHESIS_RE =

@@ -111,13 +111,18 @@ const KIND_SUFFIX: Record<string, string> = {
 
 /** The core prediction sentence, without label or kind suffix. */
 export function predictionSentence(project: Project, h: Hypothesis, tense: "will" | "would" = "will"): string {
-  const a = quote(refName(project, h.first));
+  // Variable names are user text. They are held back as numbered slots while the template is
+  // filled and the tense is changed, and inserted last, so a name containing "$&", "{B}" or
+  // " will " is neither read as a pattern nor rewritten.
+  const names: string[] = [];
+  const slot = (name: string) => `\uE000${names.push(name) - 1}\uE001`;
+  const a = slot(quote(refName(project, h.first)));
   const assoc = associationById(h.association);
   let s: string;
   if (!assoc) {
-    s = `${a} [association not chosen] ${quote(refName(project, h.second))}`;
+    s = `${a} [association not chosen] ${slot(quote(refName(project, h.second)))}`;
   } else {
-    s = assoc.phrase.replace("{A}", a).replace("{B}", quote(refName(project, h.second)));
+    s = assoc.phrase.replace("{A}", a).replace("{B}", slot(quote(refName(project, h.second))));
     // The fixed value of a chance-level or point prediction, when given ("above chance level (25%)").
     const value = h.effectSize.referenceValue?.trim();
     const tolerance = h.effectSize.tolerance?.trim();
@@ -126,10 +131,10 @@ export function predictionSentence(project: Project, h: Hypothesis, tense: "will
   }
   for (const q of qualifiersOf(h)) {
     const qual = QUALIFICATIONS.find((x) => x.id === q.qualification);
-    if (qual && q.qualifier) s += ` ${qual.phrase.replace("{C}", quote(refName(project, q.qualifier)))}`;
+    if (qual && q.qualifier) s += ` ${qual.phrase.replace("{C}", slot(quote(refName(project, q.qualifier))))}`;
   }
   if (tense === "would") s = s.replace(" will ", " would ");
-  return s;
+  return s.replace(/\uE000(\d+)\uE001/g, (_, i: string) => names[Number(i)]);
 }
 
 export function statement(project: Project, l: Labelled): string {

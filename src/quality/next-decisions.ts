@@ -227,5 +227,7 @@ export function nextDecisions(project: Project, hypothesisId: string, limit = 3)
     .filter((r) => r.status === "pass")
     .map((r) => ({ criterion: r.criterion, label: SPECIFIED_LABEL[r.criterion] ?? r.criterion }));
 
-  return { next: ranked.slice(0, limit), later: ranked.slice(limit), specified };
+  // A negative limit would make slice() count from the end; NaN falls back to the default.
+  const n = Number.isNaN(limit) ? 3 : Math.max(0, Math.floor(limit));
+  return { next: ranked.slice(0, n), later: ranked.slice(n), specified };
 }

@@ -241,7 +241,9 @@ function filled(s: string | undefined): boolean {
  */
 export function usableTolerance(s: string | undefined): boolean {
   if (!filled(s)) return false;
-  const n = Number.parseFloat(s!.trim().replace(/^[±+]\s*/, ""));
+  // A decimal comma ("0,5") is read as a decimal point; parseFloat alone would stop at the comma
+  // and call "0,5" a zero tolerance.
+  const n = Number.parseFloat(s!.trim().replace(/^[±+]\s*/, "").replace(/^(\d*),(\d)/, "$1.$2"));
   return !(Number.isFinite(n) && n === 0);
 }
 

@@ -91,7 +91,8 @@ export function toPluginIssues(report: EvaluationReport, policy: PluginPolicy = 
       .filter((p, i, arr) => arr.findIndex((q) => q.anchor.id === p.anchor.id) === i && p.anchor.id !== primary?.anchor.id)
       .map((p) => ({ documentId: p.anchor.documentId, role: p.role, characterStart: p.anchor.start, characterEnd: p.anchor.end, contextText: p.anchor.exact }));
     const isWarn = top.verdict === "WARN" || top.verdict === "FLAG";
-    const title = ruleIds.map((r) => RULE_BY_ID[r].title).join(" / ");
+    // A report from a newer rule set can carry a rule this version does not know: name it by id.
+    const title = ruleIds.map((r) => RULE_BY_ID[r]?.title ?? `Rule ${r}`).join(" / ");
     issues.push({
       id: `${prefix}:${report.ruleSetVersion}:${key}`,
       severity: isWarn ? "warning" : "info",
@@ -104,7 +105,7 @@ export function toPluginIssues(report: EvaluationReport, policy: PluginPolicy = 
       metadata: {
         verdict: top.verdict,
         ruleIds,
-        ruleNames: ruleIds.map((r) => RULE_BY_ID[r].name),
+        ruleNames: ruleIds.map((r) => RULE_BY_ID[r]?.name ?? r),
         assessmentIds: members.map((m) => m.id),
         ruleSetVersion: report.ruleSetVersion,
         libraryVersion: report.libraryVersion,

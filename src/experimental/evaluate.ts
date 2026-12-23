@@ -32,7 +32,7 @@ import {
   type Verdict,
 } from "./graph.js";
 import {
-  INTERACTION_TEST_RE,
+  hasInteractionTest,
   MODERATION_HYPOTHESIS_RE,
   findAbsenceBasis,
   findAbsenceClaims,
@@ -527,7 +527,7 @@ function r6(ctx: Ctx): Raw[] {
     for (const s of claimSentences(ctx, doc.id)) {
       const m = findSubgroupSignificance(s.text);
       if (!m.length) continue;
-      if (INTERACTION_TEST_RE.test(paragraphOf(text, s.start, s.end))) continue;
+      if (hasInteractionTest(paragraphOf(text, s.start, s.end))) continue;
       const stmts = moderation.map((h) => statementPremise(ctx, h)).filter((p): p is Premise => !!p);
       concerns.push({
         rule: "R6",
