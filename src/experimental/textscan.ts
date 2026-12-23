@@ -188,8 +188,9 @@ export const ABSENCE_BASIS_PATTERNS: [string, RegExp][] = [
   ["ci_rules_out", /\b(?:interval|CI)\s+(?:excluded|excludes|ruled\s+out|rules\s+out)\s+(?:effects?|values?)\b|\bruled?\s+out\s+effects?\s+(?:larger|greater|bigger)\s+than\b/i],
 ];
 
-const DONE = "conducted|performed|run|ran|tested|examined|computed|calculated|reported|specified|carried\\s+out|done|set|defined|used";
-const ACT = "tests?|tested|examine[sd]?|conduct(?:ed)?|run|ran|perform(?:ed)?|report(?:ed)?|comput(?:e|ed)|calculat(?:e|ed)|specif(?:y|ied)|set|define[sd]?|use[sd]?";
+// "report" is left out: "we do not report the Bayes factors here" says where, not whether.
+const DONE = "conducted|performed|run|ran|tested|examined|computed|calculated|specified|carried\\s+out|done|set|defined|used";
+const ACT = "tests?|tested|examine[sd]?|conduct(?:ed)?|run|ran|perform(?:ed)?|comput(?:e|ed)|calculat(?:e|ed)|specif(?:y|ied)|set|define[sd]?|use[sd]?";
 const ARTICLE = "(?:(?:an?|the|any|our)\\s+)?";
 // "not" counts only with a verb of doing: "but not the interaction" reports a null result. "reported no
 // interaction" is a null result too, so that verb is left out of the "no" form.
@@ -199,7 +200,7 @@ const NOT_DONE_BEFORE = new RegExp(
 );
 // Up to n words between the mention and its verb; a conjunction or another verb starts a new clause.
 const FILLER = (n: number) =>
-  `^\\s*(?:(?!(?:when|if|once|after|before|while|although|because|since|that|which|where|was|were|is|are|has|had)\\b)[\\w-]+\\s+){0,${n}}?`;
+  `^\\s*(?:(?!(?:and|or|but|whereas|who|whose|do|does|did|have|when|if|once|after|before|while|although|because|since|that|which|where|was|were|is|are|has|had)\\b)[\\w-]+\\s+){0,${n}}?`;
 // "We did not specify a SESOI before data collection" and "not set a priori" are about when, not whether.
 const TIMING_AFTER = /^[^.;]{0,60}\b(?:pre-?regist\w*|protocol|a\s+priori|in\s+advance|beforehand|before)\b/i;
 const NEITHER_BEFORE = new RegExp(`\\b(?:neither|nor)\\s+${ARTICLE}$`, "i");

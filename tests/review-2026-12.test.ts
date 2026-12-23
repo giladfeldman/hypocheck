@@ -103,6 +103,8 @@ describe("a basis for an absence claim that the text says was not used", () => {
     "Neither the equivalence test nor the Bayes factor supported an effect.",
     "We did not specify a SESOI before data collection, so we used d = 0.20.",
     "The equivalence bounds were not set a priori.",
+    "We computed a Bayes factor but gender was not examined.",
+    "We do not report the Bayes factors here (see Table S2).",
     "A TOST when outliers were not included gave the same result.",
   ])("control: %s still counts as a basis", (s) => expect(findAbsenceBasis(s).length).toBeGreaterThan(0));
   it("control: a stated basis is still located", () => {
@@ -157,6 +159,7 @@ describe("a test of the difference between groups that the text says was not run
     "The analysis reported no interaction, F < 1.",
     "We did not find an interaction, F < 1.",
     "We found no interaction when age was included.",
+    "There was no interaction and analyses were run separately by gender.",
     "The data supported the model that does not include the interaction, BF = 5.7.",
     "Neither the main effect nor the interaction was significant when age was included.",
     "Although we did not include the interaction in our preregistration, an exploratory model showed it, p = .005.",
