@@ -18,7 +18,7 @@ spreadsheet by Bjørn Sætrevik and team.
 ## Install
 
 ```bash
-npm install github:giladfeldman/hypocheck#v0.4.0
+npm install github:giladfeldman/hypocheck#v0.4.1
 # only if you use the Word / Excel exports:
 npm install docx exceljs
 ```
@@ -354,6 +354,6 @@ Versions released before 2026-11-06 were licensed under MIT and remain available
 
 **How to cite.** If you use this software in research, please cite it. GitHub's *Cite this repository* button (from [CITATION.cff](CITATION.cff)) gives APA and BibTeX. In APA style:
 
-> Feldman, G. (2026). *hypocheck: specifying and checking scientific hypotheses* (Version 0.4.0) [Computer software]. https://github.com/giladfeldman/hypocheck#readme
+> Feldman, G. (2026). *hypocheck: specifying and checking scientific hypotheses* (Version 0.4.1) [Computer software]. https://github.com/giladfeldman/hypocheck#readme
 
 <!-- license-citation:end -->

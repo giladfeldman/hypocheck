@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.4.1 (2026-12-24)
+
+**Fixed**
+- Sentence parser: a negated prediction ("will fail to increase", "is unlikely to", "will no longer", "won’t",
+  "neither ... nor") is refused as negated instead of being read as a positive prediction.
+- Published-paper rules R3 and R6: wording that says a test was not run ("no equivalence test was conducted",
+  "we did not test the interaction") no longer counts as that test. New `hasInteractionTest(text)`.
+- `findNonsignificance` compares p values with .05 as numbers (`NONSIGNIFICANCE_ALPHA`): p = .051 to .059 count,
+  "p > .01" alone does not.
+- Label lists: "Hypotheses 1, 2, and 3" gives H1 to H3; a reversed letter range ("H1b–H1a") keeps both ends.
+- `predictionSentence` inserts variable names literally, whatever characters they contain.
+- XLSX import: details are matched to their hypothesis by effect name when the name is unique on both tabs, and by
+  row otherwise, so clearing, deleting or inserting a row no longer moves them. Details that belong to no imported
+  hypothesis are reported.
+- `usableTolerance` reads a decimal comma ("0,5"); `nextDecisions` treats a negative limit as zero; `toPluginIssues`
+  names a rule it does not know by its id instead of failing.
+
+**Known limits**
+- XLSX import: exchanging two effect names on the hypotheses tab moves their details with the names, without a
+  warning. Details of hypotheses without an effect name are matched by row only, and details rows beyond row 21 are
+  not read.
+
 ## v0.4.0 (2026-12-05)
 
 **Added**
