@@ -183,6 +183,7 @@ describe("a test of the difference between groups that the text says was not run
     const anchor = makeAnchor(text, "paper", start, start + stmt.length, { sections });
     const nl = { state: "not_located", searchedDocumentIds: ["paper"] };
     const fields = Object.fromEntries(["direction", "sidedness", "tailDirection", "status", "predictor", "outcome", "comparison", "population", "sesoi", "expectedEffect", "test", "falsification"].map((k) => [k, nl]));
+    // reason: a hand-built graph, given only the fields the rule reads
     const graph: any = {
       format: "hypocheck.graph", version: "0.1.0", createdBy: { name: "test", version: "0" },
       documents: [{ id: "paper", role: "paper", textSha256: sha256(text), extractor: { name: "test", version: "1" }, offsetUnit: "utf16", sections,
@@ -310,10 +311,12 @@ describe("next decisions and plugin issues: out-of-range inputs", () => {
     const anchor = { id: "a1", documentId: "paper1", start: 0, end: 5, exact: "claim", prefix: "", suffix: "", matchMethod: "exact", normalization: [] };
     const assessment = (ruleId: string) => ({ id: `id-${ruleId}`, ruleId, ruleName: ruleId, ruleSetVersion: "published-0.1.0", target: { documentId: "paper1" },
       applicability: "applicable", verdict: "NOTE", rawVerdict: "NOTE", capsApplied: [], premises: [{ role: "claim", anchor, source: "literal_text" }], explanation: "concern", llmDependent: false });
+    // reason: a report from a newer rule set, which the current types cannot express
     const report: any = { format: "hypocheck.report", formatVersion: "0.1.0", libraryVersion: "0.4.0", ruleSetVersion: "published-0.1.0", graphFormatVersion: "0.1.0",
       inputHashes: { graphSha256: "x", documents: [] }, rulesRun: ["R99"], assessments: [assessment("R99")], summary: { byVerdict: {}, byRule: {} } };
     const issues = toPluginIssues(report, {});
     expect(issues.some((i) => /R99/.test(i.title))).toBe(true);
+    // reason: same hand-built report, with a rule this version knows
     const known: any = { ...report, rulesRun: ["R2"], assessments: [assessment("R2")] };
     expect(toPluginIssues(known, {})[0].title).not.toMatch(/R2\b/);
   });
