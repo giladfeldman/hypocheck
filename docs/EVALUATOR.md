@@ -1,6 +1,6 @@
 # The published-paper evaluator (experimental)
 
-Rule set `published-0.1.0`, in `hypocheck/experimental`. **Not validated.** This file records the design decisions
+Rule set `published-0.2.0`, in `hypocheck/experimental`. **Not validated.** This file records the design decisions
 behind it; they come from an independent review of the design by two AI models from different providers
 (2026-10-18), adjudicated by the author.
 

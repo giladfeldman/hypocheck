@@ -3,7 +3,6 @@ import { LIBRARY_VERSION, canonicalJson } from "../src/index.js";
 import {
   RULES,
   RULE_BY_ID,
-  RULE_SET_VERSION,
   applyCaps,
   evaluatePublished,
   makeAnchor,
@@ -291,7 +290,7 @@ describe("caps and guarantees", () => {
     const r2 = evaluatePublished(g, { texts: texts([d]) });
     expect(canonicalJson(r1)).toBe(canonicalJson(r2));
     expect(r1.rulesRun).toEqual(RULES.map((r) => r.id));
-    expect(r1).toMatchObject({ format: "hypocheck.report", formatVersion: "0.1.0", libraryVersion: LIBRARY_VERSION, ruleSetVersion: RULE_SET_VERSION, graphFormatVersion: "0.1.0" });
+    expect(r1).toMatchObject({ format: "hypocheck.report", formatVersion: "0.1.0", libraryVersion: LIBRARY_VERSION, ruleSetVersion: "published-0.2.0", graphFormatVersion: "0.1.0" });
     expect(r1.inputHashes.graphSha256).toMatch(/^[0-9a-f]{64}$/);
     const adverse = r1.assessments.filter((a) => a.verdict === "NOTE" || a.verdict === "WARN");
     expect(adverse.length).toBeGreaterThanOrEqual(5);

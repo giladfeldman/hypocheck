@@ -1,5 +1,5 @@
 /**
- * evaluatePublished: rule set "published-0.1.0" — a source-grounded consistency checker on a
+ * evaluatePublished: rule set "published-0.2.0" — a source-grounded consistency checker on a
  * hypothesis ledger. EXPERIMENTAL and NOT VALIDATED: no rule has passed a precision gate, so
  * every adverse verdict is capped (see RULES and applyCaps) and nothing is ever a FLAG in 0.x.
  *
@@ -49,7 +49,7 @@ import {
   type SentenceSpan,
 } from "./textscan.js";
 
-export const RULE_SET_VERSION = "published-0.1.0";
+export const RULE_SET_VERSION = "published-0.2.0";
 export const REPORT_FORMAT = "hypocheck.report" as const;
 export const REPORT_FORMAT_VERSION = "0.1.0";
 
@@ -643,7 +643,7 @@ function finalize(ctx: Ctx, raw: Raw, groupIds: Map<string, string>): Assessment
 }
 
 /**
- * Run rule set published-0.1.0 over an evidence graph. Deterministic: identical inputs give an
+ * Run rule set published-0.2.0 over an evidence graph. Deterministic: identical inputs give an
  * identical report (no timestamps, no randomness).
  */
 export function evaluatePublished(graphInput: EvidenceGraph, options: EvaluateOptions = {}): EvaluationReport {

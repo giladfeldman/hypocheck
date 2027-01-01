@@ -9,7 +9,7 @@ reporting inconsistencies.
   model client. Depends only on `zod`; runs in Node and in browser bundles.
 - **Optional entries**: `hypocheck/export-docx` (needs `docx`), `hypocheck/export-xlsx` (needs `exceljs`).
 - **Experimental** (`hypocheck/experimental`): evidence-graph format, quote anchoring, ledger extraction,
-  published-paper evaluator (rule set `published-0.1.0`), mapping to plugin issues. **Not validated**; see
+  published-paper evaluator (rule set `published-0.2.0`), mapping to plugin issues. **Not validated**; see
   [docs/EVALUATOR.md](docs/EVALUATOR.md).
 
 The project model and authoring checks come from the Hypothesizer web app, which grew out of the Hypothesizer v0.5
@@ -282,7 +282,7 @@ required (the host sets the budget; there is no fixed cut-off). `planChunks(doc,
 - `evaluatePublished(graphInput, options)` → `EvaluationReport` (`formatVersion`, `libraryVersion`,
   `ruleSetVersion`, `graphFormatVersion`, `inputHashes`, `assessments`, `summary`). `EvaluateOptions` takes the
   document `texts` and optional `rules`; `DocumentInputHash` records whether each text was supplied and matched.
-- `RULES` (`RuleDefinition[]`), `RULE_BY_ID`, `RuleId` (`R1` … `R7`), `RULE_SET_VERSION` (`published-0.1.0`),
+- `RULES` (`RuleDefinition[]`), `RULE_BY_ID`, `RuleId` (`R1` … `R7`), `RULE_SET_VERSION` (`published-0.2.0`),
   `REPORT_FORMAT`, `REPORT_FORMAT_VERSION`, `applyCaps(raw, ctx)` with `CapContext`.
 - `toPluginIssues(report, policy)` → `PluginIssue[]` (`PluginIssueLocation`, `PluginPolicy`): NOTE → `info` with
   `isFinding: false`, WARN → `warning`, never `error`; one issue per concern; OK / NOT_ASSESSABLE / not applicable
