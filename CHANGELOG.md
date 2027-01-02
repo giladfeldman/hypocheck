@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.4.2 (2027-01-02)
 
 **Fixed**
 - `RULE_SET_VERSION` is now `published-0.2.0`. v0.4.1 changed what rules R3 and R6 conclude but kept the label
