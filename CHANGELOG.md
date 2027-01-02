@@ -4,8 +4,8 @@
 
 **Fixed**
 - `RULE_SET_VERSION` is now `published-0.2.0`. v0.4.1 changed what rules R3 and R6 conclude but kept the label
-  `published-0.1.0`, so reports made before and after it could not be told apart. Reports made with v0.4.1 itself
-  carry the old label; their `libraryVersion` identifies them.
+  `published-0.1.0`, so `ruleSetVersion` alone did not separate its reports from earlier ones. Reports made with
+  v0.4.1 itself carry the old label; their `libraryVersion` identifies them.
 
 ## v0.4.1 (2026-12-24)
 
